@@ -1,0 +1,96 @@
+# Contracts
+
+Source of truth for exact names and shapes. If code disagrees, stop and ask (AGENTS.md). Values are strings in webhook responses; `"unknown"` on any failure.
+
+## Formats
+
+| Kind | Format |
+|---|---|
+| Dates | ISO `YYYY-MM-DD` |
+| Normalized phone | E.164 digits without `+` (e.g. 61491570006) |
+
+## Routes
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/webhook/dynamic-vars` | Dynamic-variables webhook; returns `{"dynamic_variables": {...}}` |
+| POST | `/mcp` | MCP server (streamable HTTP, stateless) |
+| GET | `/health` | Deep check: reads one KV key and calls the Actor; returns ok, or 503 if either fails. Unauthenticated, no data |
+
+## Dynamic variables
+
+| Variable | Values | Notes |
+|---|---|---|
+| `booking_enabled` | "true" \| "false" \| "unknown" | From KV `v1/flags/booking_enabled` |
+| `guest_status` | "new" \| "returning" \| "in_house" \| "unknown" | `"in_house"` = today's date in Australia/Sydney is within `[check_in, check_out)`; `"returning"` = a guest index exists but the guest is not in house; `"new"` = no guest index |
+
+Assistant setting: `dynamic_variables_webhook_timeout_ms` = 8000.
+
+## KV
+
+| Key | Value | Notes |
+|---|---|---|
+| `v1/flags/booking_enabled` | "true" \| "false" | Set by a human; code only reads it |
+| `v1/guest/<hmac>` | JSON `{ booking_ref, check_in, check_out }` | Written once after a successful `book()`; `expirationTtl` until checkout + 1 day |
+
+`<hmac>` = HMAC-SHA256(normalized caller phone, `GUEST_HMAC_KEY`).
+
+## Actor `HotelInventory` (single instance `v1/hotel/sydney`)
+
+| Method | Args | Returns / result | Notes |
+|---|---|---|---|
+| `availability` | `check_in, check_out, room_type?` | availability per room type / night | read-only |
+| `getBooking` | `booking_ref, guest_last_name` | booking or not found | read-only; requires both |
+| `book` (the only mutation) | `{ conversation_id, room_type, check_in, check_out, guest_last_name }` | `{ status: "confirmed" \| "unavailable" \| "duplicate", booking_ref? }` | Idempotent per `conversation_id` (same call returns the same booking); check inventory, decrement, write booking and write idempotency key all inside this one method |
+
+Inventory: 3 room types × 2 rooms per night × next 30 nights, initialised from constants on first access.
+
+## Room types (code constants, AUD per night)
+
+| Constant | AUD per night |
+|---|---|
+| `STANDARD_QUEEN` | 189 |
+| `DELUXE_KING` | 249 |
+| `HARBOUR_SUITE` | 429 |
+
+## Booking reference
+
+Format: `TV-` + 4 uppercase base32 characters.
+
+## MCP tools (MVP)
+
+| Tool | Args | Notes |
+|---|---|---|
+| `check_availability` | `check_in, check_out, room_type?` | reads `availability` |
+| `book_room` | `room_type, check_in, check_out, guest_last_name` | calls `book` |
+| `get_booking` | `booking_ref, guest_last_name` | requires both; never trust model-supplied IDs (AGENTS.md A5) |
+| `add_request` | later (M5) | in-house guest requests; not in MVP |
+
+Conversation id comes from `params._meta.telnyx_conversation_id`.
+
+## Secrets (names only)
+
+| Name | Used for |
+|---|---|
+| `MCP_BEARER_TOKEN` | MCP auth (A3) |
+| `GUEST_HMAC_KEY` | KV guest key HMAC (A6) |
+| `TELNYX_PUBLIC_KEY` | Webhook signature verification (A2) |
+
+Stored in `telnyx-edge secrets` / Telnyx integration secrets; never in code or logs.
+
+## Log
+
+One JSON line per hop with exactly the 9 fields (AGENTS.md C4): `ts`, `level`, `event`, `conversation_id`, `caller_masked`, `node`, `outcome`, `latency_ms`, `error`.
+
+`outcome` ∈ ok \| degraded_default \| bad_signature \| bad_payload \| unauthorized \| actor_error \| kv_error \| tool_error.
+
+## Workflow (target shape)
+
+| From | Edge / condition | To |
+|---|---|---|
+| call start | — | speak greeting node (AI assistant + call may be recorded) |
+| speak greeting | variable edge: `booking_enabled == "false"` | speak node: "booking paused, we will call back" |
+| speak greeting | variable edge: `guest_status == "in_house"` | in-house requests node |
+| speak greeting | `default` edge: otherwise | intent prompt node |
+| intent prompt | LLM edges | booking / lookup nodes |
+| any active node | `telnyx_conversation_duration_secs >= 300` | wrap-up node |
