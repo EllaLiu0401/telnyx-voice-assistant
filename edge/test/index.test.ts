@@ -24,11 +24,15 @@ afterEach(() => {
 });
 
 function appWithKey() {
-  return createApp({ getPublicKey: async () => signer.publicKeyBase64 });
+  return createApp({
+    getPublicKey: async () => ({ ok: true, key: signer.publicKeyBase64 }),
+  });
 }
 
-function appWithoutKey() {
-  return createApp({ getPublicKey: async () => null });
+function appWithoutKey(cause: "secret_missing" | "secret_read_failed") {
+  return createApp({
+    getPublicKey: async () => ({ ok: false as const, cause }),
+  });
 }
 
 function post(body: string, headers?: Headers): Request {
@@ -65,7 +69,7 @@ describe("route table", () => {
   });
 
   it("answers 401 when the public key is missing", async () => {
-    const response = await appWithoutKey().fetch(
+    const response = await appWithoutKey("secret_missing").fetch(
       post(validBody, await signer.signedHeaders(validBody)),
     );
     expect(response.status).toBe(401);
@@ -202,5 +206,66 @@ describe("webhook logging", () => {
     const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
     expect(parsed.outcome).toBe("bad_payload");
     expect(parsed.error).toMatch(/^json:/);
+  });
+
+  it("logs error secret_missing on the 401 line when the secret is absent", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+
+    const response = await appWithoutKey("secret_missing").fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+    await response.text();
+
+    expect(response.status).toBe(401);
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.outcome).toBe("unauthorized");
+    expect(parsed.level).toBe("error");
+    expect(parsed.error).toBe("secret_missing");
+  });
+
+  it("logs error secret_read_failed on the 401 line when the secret read throws", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+
+    const response = await appWithoutKey("secret_read_failed").fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+    await response.text();
+
+    expect(response.status).toBe(401);
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.outcome).toBe("unauthorized");
+    expect(parsed.level).toBe("error");
+    expect(parsed.error).toBe("secret_read_failed");
+  });
+
+  it("still answers fixed variables but warns missing_ids for a signed body with no ids", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+
+    const body = JSON.stringify({ data: {} });
+    const response = await appWithKey().fetch(
+      post(body, await signer.signedHeaders(body)),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+    });
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.level).toBe("warn");
+    expect(parsed.outcome).toBe("ok");
+    expect(parsed.error).toBe("missing_ids");
+    expect(parsed.conversation_id).toBeNull();
   });
 });

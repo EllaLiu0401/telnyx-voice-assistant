@@ -1,4 +1,7 @@
-import { TelnyxWebhook } from "telnyx/lib/webhooks";
+import {
+  TelnyxWebhook,
+  TelnyxWebhookVerificationError,
+} from "telnyx/lib/webhooks";
 
 /**
  * Result of a webhook signature check; rejections carry a constant reason only.
@@ -19,8 +22,12 @@ export async function verifySignature(
     const webhook = new TelnyxWebhook(publicKeyBase64);
     await webhook.verify(rawBody, Object.fromEntries(headers));
     return { ok: true };
-  } catch {
+  } catch (error) {
     // SDK error messages can embed the key or signature, so callers only get a constant reason.
-    return { ok: false, reason: "verification_failed" };
+    if (error instanceof TelnyxWebhookVerificationError) {
+      return { ok: false, reason: "verification_failed" };
+    }
+    // A non-SDK error means the verifier itself is broken (e.g. missing Edge crypto), not a forgery.
+    return { ok: false, reason: "verifier_error" };
   }
 }

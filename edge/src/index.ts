@@ -3,7 +3,11 @@ import { z } from "zod";
 import { log, maskPhone } from "./log";
 import { verifySignature } from "./verify";
 
-type GetPublicKey = () => Promise<string | null>;
+type SecretLookup =
+  | { ok: true; key: string }
+  | { ok: false; cause: "secret_missing" | "secret_read_failed" };
+
+type GetPublicKey = () => Promise<SecretLookup>;
 
 /** Dependencies injected into the app so route handling stays testable. */
 export interface AppDeps {
@@ -131,10 +135,10 @@ async function handleDynamicVars(
   // A failing read answers exactly like a bad signature, so callers learn
   // nothing about what broke on our side.
   let rawBody: string;
-  let publicKey: string | null;
+  let secret: SecretLookup;
   try {
     rawBody = await req.text();
-    publicKey = await getPublicKey();
+    secret = await getPublicKey();
   } catch {
     log("webhook.dynamic_vars", {
       level: "error",
@@ -145,21 +149,24 @@ async function handleDynamicVars(
     return Response.json({ error: "invalid signature" }, { status: 401 });
   }
 
-  if (!publicKey) {
-    // Answer exactly like a bad signature so callers learn nothing about our configuration.
+  if (!secret.ok) {
+    // Answer exactly like a bad signature so callers learn nothing about our configuration;
+    // the log still tells ops whether the secret is absent or its binding is broken.
     log("webhook.dynamic_vars", {
       level: "error",
       node: "dynamic_vars",
       outcome: "unauthorized",
+      error: secret.cause,
       latency_ms: latencyMs(),
     });
     return Response.json({ error: "invalid signature" }, { status: 401 });
   }
 
-  const verified = await verifySignature(rawBody, req.headers, publicKey);
+  const verified = await verifySignature(rawBody, req.headers, secret.key);
   if (!verified.ok) {
     log("webhook.dynamic_vars", {
-      level: "warn",
+      // level error, not warn: a plain Error inside the verifier means our side is broken, not an attack.
+      level: verified.reason === "verifier_error" ? "error" : "warn",
       node: "dynamic_vars",
       outcome: "bad_signature",
       error: verified.reason,
@@ -189,11 +196,15 @@ async function handleDynamicVars(
       const payload = body.data?.payload;
       const conversationId =
         payload?.telnyx_conversation_id ?? payload?.call_control_id ?? null;
+      // A Telnyx payload change would otherwise vanish as silent null IDs in "ok" lines.
+      const missingIds = conversationId === null;
       log("webhook.dynamic_vars", {
+        level: missingIds ? "warn" : "info",
         conversation_id: conversationId,
         caller_masked: maskPhone(payload?.telnyx_end_user_target),
         node: "dynamic_vars",
         outcome: "ok",
+        error: missingIds ? "missing_ids" : undefined,
         latency_ms: latencyMs(),
       });
       return Response.json(fixedVariables());
@@ -222,21 +233,22 @@ async function handleDynamicVars(
 
 let cachedPublicKey: string | null = null;
 
-/** Read the webhook public key once and cache it in module memory (AGENTS A1); failed reads count as missing. */
-async function getPublicKey(): Promise<string | null> {
+/** Read the webhook public key once and cache it in module memory (AGENTS A1); failures are returned as a cause, never thrown. */
+async function getPublicKey(): Promise<SecretLookup> {
   if (cachedPublicKey !== null) {
-    return cachedPublicKey;
+    return { ok: true, key: cachedPublicKey };
   }
   try {
     const key = await env.SECRETS.get("TELNYX_PUBLIC_KEY");
     if (key) {
       cachedPublicKey = key;
-      return key;
+      return { ok: true, key };
     }
+    return { ok: false, cause: "secret_missing" };
   } catch {
     // A rejected secret read behaves like a missing secret, so the webhook answers 401 instead of crashing.
+    return { ok: false, cause: "secret_read_failed" };
   }
-  return null;
 }
 
 const app = createApp({ getPublicKey });
