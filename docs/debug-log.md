@@ -55,3 +55,13 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Evidence: root tsconfig.json lists only scripts/ and test/ in `include`; `npm run typecheck` at the repo root passed even while `npm --prefix edge run typecheck` was never invoked by any root script.
 - Fix: root package.json `typecheck` now runs `tsc --noEmit && npm --prefix edge run typecheck`.
 - Guardrail: an Edge type error must fail `npm run check`; anyone adding a new package to the repo must wire its typecheck into the root gate the same way.
+
+### 2026-12-15 — getBooking("constructor") threw: plain-object lookup hit a built-in
+
+- Date: 2026-12-15
+- Symptom: calling getBooking with booking_ref "constructor" made it throw — `state.bookings["constructor"]` returned Object's constructor function instead of undefined, and the surname read off it crashed.
+- Signal (log line / metric): found in review before commit; no production log existed yet.
+- Hypothesis: values coming back from Actor storage are ordinary objects, so bracket access walks the prototype chain and "constructor", "toString" and friends resolve to built-ins rather than missing keys.
+- Evidence: `({}).constructor` is a function while `Object.hasOwn({}, "constructor")` is false; the throw reproduced against a mock state before the fix.
+- Fix: getBookingArgs rejects refs outside the `TV-[A-Z2-7]{4}` format, so "constructor" fails validation before any state read, and every record lookup goes through own(), which checks Object.hasOwn first.
+- Guardrail: never index stored records directly — plain records are only read through own(), and wire input outside the contract format never reaches state (AGENTS A4/A5).
