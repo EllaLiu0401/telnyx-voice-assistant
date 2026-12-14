@@ -1,8 +1,13 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp, type AppDeps } from "../src/index";
+import { FLAG_BOOKING_ENABLED } from "../src/keys";
 import { createTestSigner, type TestSigner } from "./sign";
 
 const WEBHOOK_URL = "https://edge.example.com/webhook/dynamic-vars";
+// Fixed clock: 2026-12-20T01:00:00Z is 2026-12-20 12:00 in Australia/Sydney,
+// so every guest record is built against the Sydney date 2026-12-20, never the
+// real clock.
+const FIXED_NOW = new Date("2026-12-20T01:00:00Z");
 const validBody = JSON.stringify({
   data: {
     payload: {
@@ -29,19 +34,32 @@ function kvReturning(value: unknown): AppDeps["kv"] {
   };
 }
 
-function appWithKey(kv: AppDeps["kv"] = kvReturning("true")) {
+/** KV that answers the flag and the guest key separately, so each test pins one variable. */
+function kvSplit(flag: unknown, guest: unknown): AppDeps["kv"] {
+  return {
+    get: async (key) => (key === FLAG_BOOKING_ENABLED ? flag : guest),
+  };
+}
+
+function appWithKey(
+  kv: AppDeps["kv"] = kvReturning("true"),
+  overrides: Partial<AppDeps> = {},
+) {
   return createApp({
     getPublicKey: async () => ({ ok: true, key: signer.publicKeyBase64 }),
+    getHmacKey: async () => ({ ok: true, key: "guest-hmac-test-key" }),
     kv,
-    now: () => new Date(),
+    now: () => FIXED_NOW,
+    ...overrides,
   });
 }
 
 function appWithoutKey(cause: "secret_missing" | "secret_read_failed") {
   return createApp({
     getPublicKey: async () => ({ ok: false as const, cause }),
+    getHmacKey: async () => ({ ok: true, key: "guest-hmac-test-key" }),
     kv: kvReturning("true"),
-    now: () => new Date(),
+    now: () => FIXED_NOW,
   });
 }
 
@@ -55,7 +73,7 @@ describe("route table", () => {
     expect(response.status).toBe(401);
   });
 
-  it("answers the fixed M2 variables for a valid signature", async () => {
+  it("answers both dynamic variables for a valid signature", async () => {
     const response = await appWithKey().fetch(
       post(validBody, await signer.signedHeaders(validBody)),
     );
@@ -116,7 +134,7 @@ describe("route table", () => {
 });
 
 describe("webhook logging", () => {
-  it("prints one kv.read line and one webhook line, each with the 9 schema keys on a valid call", async () => {
+  it("prints one kv.read line per KV read and one webhook line, each with the 9 schema keys on a valid call", async () => {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line) =>
       lines.push(String(line)),
@@ -127,11 +145,12 @@ describe("webhook logging", () => {
     );
     await response.text();
 
-    expect(lines).toHaveLength(2);
+    expect(lines).toHaveLength(3);
     const parsed = lines.map(
       (line) => JSON.parse(line) as Record<string, unknown>,
     );
     expect(parsed.map((entry) => entry.event)).toEqual([
+      "kv.read",
       "kv.read",
       "webhook.dynamic_vars",
     ]);
@@ -148,13 +167,20 @@ describe("webhook logging", () => {
         "error",
       ]);
     }
-    const webhookLine = parsed[1];
+    const kvLines = parsed.filter((entry) => entry.event === "kv.read");
+    expect(kvLines.map((entry) => entry.node).sort()).toEqual([
+      "flag",
+      "guest",
+    ]);
+    expect(kvLines.map((entry) => entry.conversation_id)).toEqual([
+      "cs-77",
+      "cs-77",
+    ]);
+    const webhookLine = parsed[2];
     expect(webhookLine.outcome).toBe("ok");
     expect(webhookLine.conversation_id).toBe("cs-77");
     expect(webhookLine.caller_masked).toBe("***006");
     expect(webhookLine.node).toBe("dynamic_vars");
-    expect(parsed[0].conversation_id).toBe("cs-77");
-    expect(parsed[0].node).toBe("flag");
   });
 
   it("prints the bad-signature line on stderr with the 9 schema keys", async () => {
@@ -358,10 +384,13 @@ describe("booking flag kv read", () => {
         guest_status: "unknown",
       },
     });
-    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
-    expect(parsed.event).toBe("kv.read");
-    expect(parsed.outcome).toBe("kv_error");
-    expect(parsed.error).toContain("kv down");
+    const parsed = lines.map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+    const flagLine = parsed.find((entry) => entry.node === "flag");
+    expect(flagLine?.event).toBe("kv.read");
+    expect(flagLine?.outcome).toBe("kv_error");
+    expect(flagLine?.error).toContain("kv down");
   });
 
   it("answers booking_enabled unknown when the kv read never resolves", async () => {
@@ -373,9 +402,9 @@ describe("booking flag kv read", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const pending = appWithKey(kv).fetch(post(validBody, headers));
-      // The handler reaches the flag read (and registers its timeout) only
-      // after real macrotask turns, so spin until the fake clock has the timer.
-      while (vi.getTimerCount() === 0) {
+      // Both KV reads (flag and guest) reach their timeouts only after real
+      // macrotask turns, so spin until the fake clock holds both timers.
+      while (vi.getTimerCount() < 2) {
         await new Promise((resolve) => setImmediate(resolve));
       }
       await vi.advanceTimersByTimeAsync(2600);
@@ -391,5 +420,117 @@ describe("booking flag kv read", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe("guest status", () => {
+  it("answers guest_status new when the guest key holds no record", async () => {
+    const keys: string[] = [];
+    const kv: AppDeps["kv"] = {
+      get: async (key) => {
+        keys.push(key);
+        return key === FLAG_BOOKING_ENABLED ? "true" : null;
+      },
+    };
+
+    const response = await appWithKey(kv).fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "true", guest_status: "new" },
+    });
+    const guestKeys = keys.filter((key) => key !== FLAG_BOOKING_ENABLED);
+    expect(guestKeys).toHaveLength(1);
+    // The key is the phone HMAC a hex digest, never the raw digits (AGENTS A6).
+    expect(guestKeys[0]).toMatch(/^v1\/guest\/[0-9a-f]{64}$/);
+  });
+
+  it("answers guest_status in_house for a stay around the fixed date", async () => {
+    const kv = kvSplit("true", {
+      booking_ref: "TV-ABCD",
+      check_in: "2026-12-20",
+      check_out: "2026-12-21",
+    });
+
+    const response = await appWithKey(kv).fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "true", guest_status: "in_house" },
+    });
+  });
+
+  it("answers guest_status returning for a past stay", async () => {
+    const kv = kvSplit("true", {
+      booking_ref: "TV-ABCD",
+      check_in: "2026-12-10",
+      check_out: "2026-12-15",
+    });
+
+    const response = await appWithKey(kv).fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "true", guest_status: "returning" },
+    });
+  });
+
+  it("answers guest_status unknown but keeps booking_enabled when the guest kv read throws", async () => {
+    const kv: AppDeps["kv"] = {
+      get: async (key) => {
+        if (key === FLAG_BOOKING_ENABLED) {
+          return "false";
+        }
+        throw new Error("kv down");
+      },
+    };
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+
+    const response = await appWithKey(kv).fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "false", guest_status: "unknown" },
+    });
+    const guestLine = lines
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .find((entry) => entry.node === "guest");
+    expect(guestLine?.outcome).toBe("kv_error");
+    expect(guestLine?.error).toContain("kv down");
+  });
+
+  it("answers guest_status unknown when the HMAC key secret is missing", async () => {
+    const kv = kvSplit("true", {
+      booking_ref: "TV-ABCD",
+      check_in: "2026-12-20",
+      check_out: "2026-12-21",
+    });
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+
+    const app = appWithKey(kv, {
+      getHmacKey: async () => ({ ok: false as const, cause: "secret_missing" }),
+    });
+    const response = await app.fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+    });
+    const guestLine = lines
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .find((entry) => entry.node === "guest");
+    expect(guestLine?.outcome).toBe("kv_error");
+    expect(guestLine?.error).toBe("secret_missing");
   });
 });
