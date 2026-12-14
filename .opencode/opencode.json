@@ -3,5 +3,12 @@
   "plugin": ["@telnyx/opencode"],
   "model": "telnyx/zai-org/GLM-5.3",
   "small_model": "telnyx/zai-org/GLM-5.3-Flash",
-  "permission": { "bash": { "git commit*": "ask", "git push*": "ask" } }
+  "agent": {
+    "build": { "max_tokens": 32768 },
+    "plan": { "max_tokens": 32768 },
+    "general": { "max_tokens": 32768 }
+  },
+  "permission": {
+    "bash": { "git commit*": "ask", "git push*": "ask", "telnyx-edge *": "ask" }
+  }
 }
