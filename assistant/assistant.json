@@ -1,0 +1,46 @@
+{
+  "name": "Telnyxview Hotel Sydney",
+  "model": "zai-org/GLM-5.3-Flash",
+  "greeting": "",
+  "instructions": "You are the friendly phone reservations assistant for the Telnyxview Hotel Sydney. Keep every answer to one or two short sentences, because this is a voice call. Never invent room availability or prices: if you cannot check something, say so. If the caller wants to make, change, or look up a booking, tell them booking tools are coming soon.",
+  "voice_settings": {
+    "voice": "Telnyx.Ultra.f786b574-daa5-4673-aa0c-cbe3e8534c02",
+    "voice_speed": 0.9
+  },
+  "transcription": {
+    "model": "deepgram/flux",
+    "language": "en",
+    "settings": {
+      "keyterm": "Telnyxview,Sydney,harbour,suite,check-in,check-out,booking"
+    }
+  },
+  "conversation_flow": {
+    "start_node_id": "greeting",
+    "nodes": [
+      {
+        "type": "speak",
+        "id": "greeting",
+        "message": "Hi, thanks for calling Telnyxview Hotel Sydney. I'm an AI assistant, and this call may be recorded. How can I help you today?"
+      },
+      {
+        "type": "prompt",
+        "id": "intent",
+        "instructions_mode": "append",
+        "instructions": "Find out what the caller needs (a new booking, an existing booking, or a question about the hotel) and help briefly. The caller has already been greeted, so do not greet again; respond directly to what they said."
+      }
+    ],
+    "edges": [
+      {
+        "id": "greeting-to-intent",
+        "start_node_id": "greeting",
+        "target": {
+          "type": "node",
+          "node_id": "intent"
+        },
+        "condition": {
+          "type": "default"
+        }
+      }
+    ]
+  }
+}
