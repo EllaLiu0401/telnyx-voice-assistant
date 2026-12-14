@@ -2,6 +2,7 @@ import { StatefulActor } from "@telnyx/edge-runtime";
 import { z } from "zod";
 import { todayInSydney } from "./guest";
 import { HOTEL_STATE_KEY } from "./keys";
+import { log } from "./log";
 
 /** AUD price per night for each room type (docs/contracts.md, Room types). */
 const ROOM_TYPES = {
@@ -72,6 +73,13 @@ type GetBookingResult =
       };
     };
 
+/** Result of `book`: confirmed with its ref, an idempotent duplicate, or a rejection. */
+export type BookResult =
+  | { status: "confirmed"; booking_ref: string }
+  | { status: "duplicate"; booking_ref: string }
+  | { status: "unavailable" }
+  | { status: "invalid" };
+
 /**
  * Read one entry of a plain record without hitting prototype built-ins:
  * state comes back from storage as objects, so `record["constructor"]`
@@ -79,6 +87,36 @@ type GetBookingResult =
  */
 function own<T>(record: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+/** Trimmed, case-insensitive equality: how booking surnames are matched. */
+export function sameName(a: string, b: string): boolean {
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
+/** Characters a booking ref may use (docs/contracts.md): uppercase base32, no lookalikes. */
+const REF_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+/**
+ * A ref not taken yet: "TV-" plus 4 random alphabet chars, up to 5 picks;
+ * null when every pick collided, so the caller can fail without looping.
+ */
+export function freshBookingRef(
+  bookings: Record<string, Booking>,
+): string | null {
+  const bytes = new Uint8Array(4);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    crypto.getRandomValues(bytes);
+    let ref = "TV-";
+    for (const byte of bytes) {
+      // 256 % 32 = 0, so plain % picks every character with equal odds.
+      ref += REF_ALPHABET[byte % REF_ALPHABET.length];
+    }
+    if (own(bookings, ref) === undefined) {
+      return ref;
+    }
+  }
+  return null;
 }
 
 /** Fresh empty state; a function so no caller can share a mutable object. */
@@ -160,6 +198,14 @@ const getBookingArgs = z.object({
   guest_last_name: z.string().min(1),
 });
 
+export const bookArgs = z.object({
+  conversation_id: z.string().min(1),
+  room_type: z.enum(ALL_ROOM_TYPES),
+  check_in: z.iso.date(),
+  check_out: z.iso.date(),
+  guest_last_name: z.string().min(1),
+});
+
 /**
  * The hotel's single inventory: 3 room types, 2 rooms each, 30 nights out.
  * Exactly these methods plus book() are remote-callable by design; helpers
@@ -208,8 +254,7 @@ export class HotelInventory extends StatefulActor {
     );
     if (
       booking === undefined ||
-      booking.guest_last_name.trim().toLowerCase() !==
-        guest_last_name.trim().toLowerCase()
+      !sameName(booking.guest_last_name, guest_last_name)
     ) {
       // Same answer for unknown ref and wrong surname: nothing to leak.
       return { status: "not_found" };
@@ -223,6 +268,119 @@ export class HotelInventory extends StatefulActor {
         check_out: booking.check_out,
       },
     };
+  }
+
+  /** Book a stay: the only state write (AGENTS B1), idempotent per conversation_id. */
+  async book(input: unknown): Promise<BookResult> {
+    const startedAt = Date.now();
+    // Only a parsed, validated id is logged; a bad payload logs null so
+    // unvalidated strings never appear as ids.
+    let conversationIdForLog: string | null = null;
+    try {
+      const parsed = bookArgs.safeParse(input);
+      if (!parsed.success) {
+        log("actor.book", {
+          level: "warn",
+          node: "hotel",
+          outcome: "bad_payload",
+          latency_ms: Date.now() - startedAt,
+        });
+        return { status: "invalid" };
+      }
+      const {
+        conversation_id,
+        room_type,
+        check_in,
+        check_out,
+        guest_last_name,
+      } = parsed.data;
+      conversationIdForLog = conversation_id;
+      if (!validStay(check_in, check_out, todayInSydney(this.now()))) {
+        log("actor.book", {
+          level: "warn",
+          conversation_id,
+          node: "hotel",
+          outcome: "bad_payload",
+          latency_ms: Date.now() - startedAt,
+        });
+        return { status: "invalid" };
+      }
+      const state = await readState(this.ctx.storage);
+      const existingRef = own(state.byConversation, conversation_id);
+      if (existingRef !== undefined) {
+        const existing = own(state.bookings, existingRef);
+        const isReplay =
+          existing !== undefined &&
+          existing.room_type === room_type &&
+          existing.check_in === check_in &&
+          existing.check_out === check_out &&
+          sameName(existing.guest_last_name, guest_last_name);
+        log("actor.book", {
+          level: "info",
+          conversation_id,
+          node: "hotel",
+          outcome: "ok",
+          latency_ms: Date.now() - startedAt,
+        });
+        return isReplay
+          ? { status: "confirmed", booking_ref: existingRef }
+          : { status: "duplicate", booking_ref: existingRef };
+      }
+      const nights = nightsBetween(check_in, check_out);
+      if (minFreeRooms(state, check_in, nights, room_type) < 1) {
+        log("actor.book", {
+          level: "info",
+          conversation_id,
+          node: "hotel",
+          outcome: "ok",
+          latency_ms: Date.now() - startedAt,
+        });
+        return { status: "unavailable" };
+      }
+      const ref = freshBookingRef(state.bookings);
+      if (ref === null) {
+        // Five collisions on 32^4 refs means the generator or state is
+        // broken, so fail loudly instead of looping forever.
+        throw new Error("booking_ref_exhausted");
+      }
+      // Real actor storage may hand back its cached object, so book() works
+      // on a copy: a failed put must not leave counters changed in memory.
+      const next = structuredClone(state);
+      for (let night = 0; night < nights; night++) {
+        const key = nightKey(addDays(check_in, night), room_type);
+        next.booked[key] = (own(next.booked, key) ?? 0) + 1;
+      }
+      next.bookings[ref] = {
+        booking_ref: ref,
+        room_type,
+        check_in,
+        check_out,
+        guest_last_name,
+        conversation_id,
+      };
+      next.byConversation[conversation_id] = ref;
+      // Counters, booking and idempotency key land in one put together, so
+      // a failure cannot leave half a booking behind (AGENTS B1).
+      await this.ctx.storage.put(HOTEL_STATE_KEY, next);
+      log("actor.book", {
+        level: "info",
+        conversation_id,
+        node: "hotel",
+        outcome: "ok",
+        latency_ms: Date.now() - startedAt,
+      });
+      return { status: "confirmed", booking_ref: ref };
+    } catch (err) {
+      log("actor.book", {
+        level: "error",
+        conversation_id: conversationIdForLog,
+        node: "hotel",
+        outcome: "actor_error",
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
+        latency_ms: Date.now() - startedAt,
+      });
+      throw err;
+    }
   }
 
   /** Cheap Actor reachability probe the /health route uses. */
