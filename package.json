@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && npm --prefix edge run typecheck",
     "test": "vitest run",
     "push:assistant": "tsx scripts/push-assistant.ts",
     "format": "prettier --write .",

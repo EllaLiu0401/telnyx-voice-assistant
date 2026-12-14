@@ -45,3 +45,13 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Evidence: after deploy, POST /webhook/dynamic-vars with telnyx-timestamp = now and a random 64-byte base64 telnyx-signature-ed25519 returned 401, and `telnyx-edge logs telnyxview-hotel` showed {"outcome":"bad_signature","error":"verification_failed","latency_ms":5} — the SDK reached the Ed25519 check and rejected it, no verifier_error.
 - Fix: none needed.
 - Guardrail: keep the verifier_error vs verification_failed split; a burst of verifier_error after a deploy means the runtime, not an attacker.
+
+### 2026-12-15 — Root `npm run check` never typechecked edge/
+
+- Date: 2026-12-15
+- Symptom: an Edge type error would pass the repo-root gate — `npm run check` typechecked only scripts/ and test/, not edge/.
+- Signal (log line / metric): the /audit review flagged that the root tsconfig `include` is `["scripts", "test"]`, so root `tsc --noEmit` silently skipped all of edge/.
+- Hypothesis: the gate was written before edge/ existed and was never extended when the Edge project was added.
+- Evidence: root tsconfig.json lists only scripts/ and test/ in `include`; `npm run typecheck` at the repo root passed even while `npm --prefix edge run typecheck` was never invoked by any root script.
+- Fix: root package.json `typecheck` now runs `tsc --noEmit && npm --prefix edge run typecheck`.
+- Guardrail: an Edge type error must fail `npm run check`; anyone adding a new package to the repo must wire its typecheck into the root gate the same way.
