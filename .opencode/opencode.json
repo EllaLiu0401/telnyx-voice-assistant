@@ -2,5 +2,6 @@
   "$schema": "https://opencode.ai/config.json",
   "plugin": ["@telnyx/opencode"],
   "model": "telnyx/zai-org/GLM-5.3",
-  "small_model": "telnyx/zai-org/GLM-5.3-Flash"
+  "small_model": "telnyx/zai-org/GLM-5.3-Flash",
+  "permission": { "bash": { "git commit*": "ask", "git push*": "ask" } }
 }
