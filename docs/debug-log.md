@@ -35,3 +35,13 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Evidence: fetched both official OpenAPI schemas; `telnyx.phoneNumbers.update(id, { connection_id })` is typed for it, `telnyx.phoneNumbers.voice.update` is not.
 - Fix: push-assistant.ts sets the connection via `telnyx.phoneNumbers.update(id, { connection_id: texmlAppId })` (user approved).
 - Guardrail: never send `connection_id` to `/phone_numbers/{id}/voice`; inventing request fields violates AGENTS A-rules. The "browse AI assistant by phone" flow needs only the assistant's `default_texml_app_id`.
+
+### 2026-12-14 — Does the official SDK signature check run on Telnyx Edge?
+
+- Date: 2026-12-14
+- Symptom: risk raised in review that the SDK could fail on Edge and make every real call look like a forgery.
+- Signal (log line / metric): verify.ts returns "verifier_error" (level error) for non-SDK errors, "verification_failed" (warn) for bad signatures.
+- Hypothesis: the official `telnyx` SDK signature verification either runs on Edge or fails in a way distinguishable from a bad signature.
+- Evidence: after deploy, POST /webhook/dynamic-vars with telnyx-timestamp = now and a random 64-byte base64 telnyx-signature-ed25519 returned 401, and `telnyx-edge logs telnyxview-hotel` showed {"outcome":"bad_signature","error":"verification_failed","latency_ms":5} — the SDK reached the Ed25519 check and rejected it, no verifier_error.
+- Fix: none needed.
+- Guardrail: keep the verifier_error vs verification_failed split; a burst of verifier_error after a deploy means the runtime, not an attacker.
