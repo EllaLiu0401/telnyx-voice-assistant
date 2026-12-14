@@ -8,4 +8,5 @@ if (!apiKey) {
   );
 }
 
+/** The one Telnyx API client used by every script. */
 export const telnyx = new Telnyx({ apiKey });

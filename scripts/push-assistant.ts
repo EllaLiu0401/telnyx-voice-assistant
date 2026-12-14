@@ -5,6 +5,7 @@ import { z } from "zod";
 import type {
   AssistantCreateParams,
   AssistantUpdateParams,
+  InferenceEmbedding,
 } from "telnyx/resources/ai/assistants";
 import { telnyx } from "./lib/telnyx";
 
@@ -33,12 +34,15 @@ const assistantConfigSchema = z.object({
   }),
 });
 
+/** The shape of a validated assistant JSON config file. */
 export type AssistantConfig = z.infer<typeof assistantConfigSchema>;
 
+/** Reads and validates the assistant JSON config file at `path`. */
 export function loadAssistantConfig(path: string): AssistantConfig {
   return assistantConfigSchema.parse(JSON.parse(readFileSync(path, "utf8")));
 }
 
+/** Returns the first assistant in `assistants` whose name is `name`. */
 export function findExistingAssistant<T extends { name: string }>(
   assistants: readonly T[],
   name: string,
@@ -46,17 +50,16 @@ export function findExistingAssistant<T extends { name: string }>(
   return assistants.find((assistant) => assistant.name === name);
 }
 
-async function main(): Promise<void> {
-  const configPath = resolve(
-    dirname(fileURLToPath(import.meta.url)),
-    "../assistant/assistant.json",
-  );
-  const config = loadAssistantConfig(configPath);
-
+/** Creates the assistant on first push and updates it on every push after. */
+async function upsertAssistant(
+  config: AssistantConfig,
+): Promise<InferenceEmbedding> {
   const list = await telnyx.ai.assistants.list();
   const existing = findExistingAssistant(list.data, config.name);
-
-  const assistant = existing
+  // The zod schema models nodes and edges as generic records, which is wider
+  // than the SDK's param types, so the schema-validated config is cast through
+  // `unknown` instead of mirroring every SDK field in zod.
+  return existing
     ? await telnyx.ai.assistants.update(
         existing.id,
         config as unknown as AssistantUpdateParams,
@@ -64,39 +67,63 @@ async function main(): Promise<void> {
     : await telnyx.ai.assistants.create(
         config as unknown as AssistantCreateParams,
       );
+}
 
+/** Returns the assistant's default TeXML app id or throws when it has none. */
+function requireTexmlAppId(assistant: InferenceEmbedding): string {
   const texmlAppId = assistant.telephony_settings?.default_texml_app_id;
   if (!texmlAppId) {
     throw new Error(
       "The assistant has no telephony_settings.default_texml_app_id, so there is no TeXML app to point the phone number at.",
     );
   }
+  return texmlAppId;
+}
 
+/** Requires the PHONE_NUMBER env var in full E.164 format (starts with `+`). */
+function requirePhoneNumber(): string {
   const phoneNumber = process.env.PHONE_NUMBER;
   if (!phoneNumber || !phoneNumber.startsWith("+")) {
     throw new Error(
       "PHONE_NUMBER is not set or is not in full E.164 format (e.g. +61283607010).",
     );
   }
+  return phoneNumber;
+}
 
-  let target: { id: string } | undefined;
+/** Returns the id of the account phone number that equals `phoneNumber`. */
+async function findPhoneNumberId(phoneNumber: string): Promise<string> {
   for await (const candidate of telnyx.phoneNumbers.list({
     filter: { phone_number: phoneNumber },
   })) {
     if (candidate.phone_number === phoneNumber) {
-      target = candidate;
-      break;
+      return candidate.id;
     }
   }
-  if (!target) {
-    throw new Error(
-      "PHONE_NUMBER was not found in the account's phone numbers.",
-    );
-  }
+  throw new Error("PHONE_NUMBER was not found in the account's phone numbers.");
+}
 
-  const updated = await telnyx.phoneNumbers.update(target.id, {
+/** Points the phone number at the assistant's TeXML app. */
+async function bindNumberToTexmlApp(phoneNumberId: string, texmlAppId: string) {
+  // Telnyx delivers inbound calls to the number's `connection_id`, and
+  // assistant telephony runs as a TeXML app, so binding the number to that
+  // app id is how callers reach the assistant.
+  return telnyx.phoneNumbers.update(phoneNumberId, {
     connection_id: texmlAppId,
   });
+}
+
+/** Pushes the assistant config to Telnyx and points PHONE_NUMBER at it. */
+async function main(): Promise<void> {
+  const configPath = resolve(
+    dirname(fileURLToPath(import.meta.url)),
+    "../assistant/assistant.json",
+  );
+  const config = loadAssistantConfig(configPath);
+  const assistant = await upsertAssistant(config);
+  const texmlAppId = requireTexmlAppId(assistant);
+  const phoneNumberId = await findPhoneNumberId(requirePhoneNumber());
+  const updated = await bindNumberToTexmlApp(phoneNumberId, texmlAppId);
 
   console.log(`assistant_id=${assistant.id}`);
   console.log(`texml_app_id=${texmlAppId}`);
