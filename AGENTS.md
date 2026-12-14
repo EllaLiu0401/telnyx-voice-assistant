@@ -16,7 +16,7 @@ Routing lives in the Telnyx Conversation Workflow (JSON in this repo, pushed by 
 - TypeScript strict. One `telnyx.toml` project with `[[actors]]` (pattern: team-telnyx/654global-pickup) serving the webhook, MCP server and Actor.
 - MCP via `@modelcontextprotocol/sdk` pinned 1.32.2, `WebStandardStreamableHTTPServerTransport`, stateless (`sessionIdGenerator: undefined`).
 - `@telnyx/edge-runtime` (>= 0.2.2) for KV and StatefulActor. Official `telnyx` Node SDK for scripts and for webhook signature verification.
-- zod, vitest, `tsc --noEmit`. No Biome, no CI for now.
+- zod, vitest, Prettier (default config), strict `tsc --noEmit`. No ESLint, no CI.
 - Assistant + workflow are JSON files under `assistant/`, pushed with a script using the official SDK (`client.ai.assistants`). The Portal is for viewing and testing only.
 
 ## Hard rules (violations block merge) — details and exact names: docs/contracts.md
@@ -61,10 +61,19 @@ Routing lives in the Telnyx Conversation Workflow (JSON in this repo, pushed by 
 
 ### E. Process
 
-- E1 Small diffs (< ~200 lines), one concern per commit, conventional commits. Show real `tsc --noEmit` and `vitest` output; never claim tests pass without running them.
+- E1 Small diffs (< ~200 lines), one concern per commit, conventional commits. Show real `npm run check` output; never claim tests pass without running them.
 - E2 Every bug gets an entry in docs/debug-log.md.
 - E3 English only, everywhere in this repo and in Telnyx configuration text.
 - E4 Default coding model: GLM-5.3.
+
+## Code style
+
+- Run `npm run format` before every commit; `npm run check` must pass.
+- Comments explain why, not what. No commented-out code, no TODO comments.
+- Every exported function gets a one-line TSDoc summary; add @param/@returns only when not obvious.
+- Names say what a thing is in the hotel domain (`bookingRef`, `checkIn`), not how it is stored.
+- Small functions with one job; return early instead of nesting.
+- All code, comments, logs and docs in English.
 
 ## Workflow for every change
 
