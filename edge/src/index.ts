@@ -1,6 +1,8 @@
 import { env } from "@telnyx/edge-runtime";
 import { z } from "zod";
+import { FLAG_BOOKING_ENABLED } from "./keys";
 import { log, maskPhone } from "./log";
+import { withTimeout } from "./timeout";
 import { verifySignature } from "./verify";
 
 type SecretLookup =
@@ -12,6 +14,10 @@ type GetPublicKey = () => Promise<SecretLookup>;
 /** Dependencies injected into the app so route handling stays testable. */
 export interface AppDeps {
   getPublicKey: GetPublicKey;
+  /** KV store backing flag and guest reads; the deployed app uses env.HOTEL_KV. */
+  kv: { get(key: string, options: { type: "json" }): Promise<unknown> };
+  /** Clock source; step 2b uses it for "today". */
+  now: () => Date;
 }
 
 type Route = {
@@ -64,7 +70,7 @@ export function createApp(deps: AppDeps): {
     {
       method: "POST",
       path: "/webhook/dynamic-vars",
-      handler: (req) => handleDynamicVars(req, deps.getPublicKey),
+      handler: (req) => handleDynamicVars(req, deps),
     },
     {
       method: "GET",
@@ -93,14 +99,49 @@ export function createApp(deps: AppDeps): {
   };
 }
 
-/** Placeholder dynamic variables for M2; M3 replaces them with live KV reads. */
-function fixedVariables(): { dynamic_variables: Record<string, string> } {
-  return {
-    dynamic_variables: {
-      [DYNAMIC_VARIABLES.bookingEnabled]: "true",
-      [DYNAMIC_VARIABLES.guestStatus]: "unknown",
-    },
-  };
+/**
+ * Read the human-set booking flag and normalize it to "true"/"false"/"unknown";
+ * any failure degrades to "unknown" instead of throwing (AGENTS D1).
+ */
+async function readBookingFlag(
+  kv: AppDeps["kv"],
+  conversationId: string | null,
+  callerMasked: string | null,
+): Promise<string> {
+  const startedAt = Date.now();
+  try {
+    const value = await withTimeout(
+      kv.get(FLAG_BOOKING_ENABLED, { type: "json" }),
+      2500,
+      "kv.flag",
+    );
+    log("kv.read", {
+      level: "info",
+      conversation_id: conversationId,
+      caller_masked: callerMasked,
+      node: "flag",
+      outcome: "ok",
+      latency_ms: Date.now() - startedAt,
+    });
+    if (value === "true" || value === true) {
+      return "true";
+    }
+    if (value === "false" || value === false) {
+      return "false";
+    }
+    return "unknown";
+  } catch (err) {
+    log("kv.read", {
+      level: "error",
+      conversation_id: conversationId,
+      caller_masked: callerMasked,
+      node: "flag",
+      outcome: "kv_error",
+      latency_ms: Date.now() - startedAt,
+      error: shortError(err),
+    });
+    return "unknown";
+  }
 }
 
 /** The safe answer for any failure: every variable "unknown" (AGENTS D1). */
@@ -115,7 +156,7 @@ function unknownVariables(): { dynamic_variables: Record<string, string> } {
 
 async function handleDynamicVars(
   req: Request,
-  getPublicKey: GetPublicKey,
+  deps: AppDeps,
 ): Promise<Response> {
   const startedAt = Date.now();
   const latencyMs = (): number => Date.now() - startedAt;
@@ -138,7 +179,7 @@ async function handleDynamicVars(
   let secret: SecretLookup;
   try {
     rawBody = await req.text();
-    secret = await getPublicKey();
+    secret = await deps.getPublicKey();
   } catch {
     log("webhook.dynamic_vars", {
       level: "error",
@@ -196,18 +237,29 @@ async function handleDynamicVars(
       const payload = body.data?.payload;
       const conversationId =
         payload?.telnyx_conversation_id ?? payload?.call_control_id ?? null;
+      const callerMasked = maskPhone(payload?.telnyx_end_user_target);
+      const bookingEnabled = await readBookingFlag(
+        deps.kv,
+        conversationId,
+        callerMasked,
+      );
       // A Telnyx payload change would otherwise vanish as silent null IDs in "ok" lines.
       const missingIds = conversationId === null;
       log("webhook.dynamic_vars", {
         level: missingIds ? "warn" : "info",
         conversation_id: conversationId,
-        caller_masked: maskPhone(payload?.telnyx_end_user_target),
+        caller_masked: callerMasked,
         node: "dynamic_vars",
         outcome: "ok",
         error: missingIds ? "missing_ids" : undefined,
         latency_ms: latencyMs(),
       });
-      return Response.json(fixedVariables());
+      return Response.json({
+        dynamic_variables: {
+          [DYNAMIC_VARIABLES.bookingEnabled]: bookingEnabled,
+          [DYNAMIC_VARIABLES.guestStatus]: "unknown",
+        },
+      });
     } catch (err) {
       log("webhook.dynamic_vars", {
         level: "warn",
@@ -251,7 +303,16 @@ async function getPublicKey(): Promise<SecretLookup> {
   }
 }
 
-const app = createApp({ getPublicKey });
+const app = createApp({
+  getPublicKey,
+  // Lazy on purpose: touching env.HOTEL_KV at module load would crash every
+  // route on a binding problem; here the failure surfaces as a logged
+  // kv_error inside readBookingFlag instead.
+  kv: {
+    get: (key, options) => env.HOTEL_KV.get(key, options),
+  },
+  now: () => new Date(),
+});
 
 /** The deployed entry whose fetch(req) the Telnyx Edge runtime calls. */
 export default {

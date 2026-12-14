@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { createApp } from "../src/index";
+import { createApp, type AppDeps } from "../src/index";
 import { createTestSigner, type TestSigner } from "./sign";
 
 const WEBHOOK_URL = "https://edge.example.com/webhook/dynamic-vars";
@@ -23,15 +23,25 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function appWithKey() {
+function kvReturning(value: unknown): AppDeps["kv"] {
+  return {
+    get: async () => value,
+  };
+}
+
+function appWithKey(kv: AppDeps["kv"] = kvReturning("true")) {
   return createApp({
     getPublicKey: async () => ({ ok: true, key: signer.publicKeyBase64 }),
+    kv,
+    now: () => new Date(),
   });
 }
 
 function appWithoutKey(cause: "secret_missing" | "secret_read_failed") {
   return createApp({
     getPublicKey: async () => ({ ok: false as const, cause }),
+    kv: kvReturning("true"),
+    now: () => new Date(),
   });
 }
 
@@ -106,7 +116,7 @@ describe("route table", () => {
 });
 
 describe("webhook logging", () => {
-  it("prints exactly one line with the 9 schema keys on a valid call", async () => {
+  it("prints one kv.read line and one webhook line, each with the 9 schema keys on a valid call", async () => {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line) =>
       lines.push(String(line)),
@@ -117,23 +127,34 @@ describe("webhook logging", () => {
     );
     await response.text();
 
-    expect(lines).toHaveLength(1);
-    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
-    expect(Object.keys(parsed)).toEqual([
-      "ts",
-      "level",
-      "event",
-      "conversation_id",
-      "caller_masked",
-      "node",
-      "outcome",
-      "latency_ms",
-      "error",
+    expect(lines).toHaveLength(2);
+    const parsed = lines.map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+    expect(parsed.map((entry) => entry.event)).toEqual([
+      "kv.read",
+      "webhook.dynamic_vars",
     ]);
-    expect(parsed.outcome).toBe("ok");
-    expect(parsed.conversation_id).toBe("cs-77");
-    expect(parsed.caller_masked).toBe("***006");
-    expect(parsed.node).toBe("dynamic_vars");
+    for (const entry of parsed) {
+      expect(Object.keys(entry)).toEqual([
+        "ts",
+        "level",
+        "event",
+        "conversation_id",
+        "caller_masked",
+        "node",
+        "outcome",
+        "latency_ms",
+        "error",
+      ]);
+    }
+    const webhookLine = parsed[1];
+    expect(webhookLine.outcome).toBe("ok");
+    expect(webhookLine.conversation_id).toBe("cs-77");
+    expect(webhookLine.caller_masked).toBe("***006");
+    expect(webhookLine.node).toBe("dynamic_vars");
+    expect(parsed[0].conversation_id).toBe("cs-77");
+    expect(parsed[0].node).toBe("flag");
   });
 
   it("prints the bad-signature line on stderr with the 9 schema keys", async () => {
@@ -161,7 +182,7 @@ describe("webhook logging", () => {
     expect(parsed.outcome).toBe("bad_signature");
   });
 
-  it("keeps the fixed variables and a null caller_masked when telnyx_end_user_target is a number", async () => {
+  it("keeps the variables and a null caller_masked when telnyx_end_user_target is a number", async () => {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line) =>
       lines.push(String(line)),
@@ -184,11 +205,15 @@ describe("webhook logging", () => {
     expect(await response.json()).toEqual({
       dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
     });
-    expect(lines).toHaveLength(1);
-    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
-    expect(parsed.outcome).toBe("ok");
-    expect(parsed.conversation_id).toBe("cs-77");
-    expect(parsed.caller_masked).toBeNull();
+    expect(lines).toHaveLength(2);
+    const parsed = lines.map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+    expect(parsed[0].conversation_id).toBe("cs-77");
+    const webhookLine = parsed[1];
+    expect(webhookLine.outcome).toBe("ok");
+    expect(webhookLine.conversation_id).toBe("cs-77");
+    expect(webhookLine.caller_masked).toBeNull();
   });
 
   it("logs a bad_payload line whose error starts with json: for a non-JSON body", async () => {
@@ -267,5 +292,104 @@ describe("webhook logging", () => {
     expect(parsed.outcome).toBe("ok");
     expect(parsed.error).toBe("missing_ids");
     expect(parsed.conversation_id).toBeNull();
+  });
+});
+
+describe("booking flag kv read", () => {
+  it('answers booking_enabled true for the string "true"', async () => {
+    const response = await appWithKey(kvReturning("true")).fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+    });
+  });
+
+  it('answers booking_enabled false for the string "false"', async () => {
+    const response = await appWithKey(kvReturning("false")).fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "false", guest_status: "unknown" },
+    });
+  });
+
+  it("answers booking_enabled true for the boolean true", async () => {
+    const response = await appWithKey(kvReturning(true)).fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+    });
+  });
+
+  it("answers booking_enabled unknown for a garbage flag value", async () => {
+    const response = await appWithKey(kvReturning({ open: "yes" })).fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+    expect(await response.json()).toEqual({
+      dynamic_variables: {
+        booking_enabled: "unknown",
+        guest_status: "unknown",
+      },
+    });
+  });
+
+  it("answers booking_enabled unknown and 200 when the kv read throws", async () => {
+    const kv: AppDeps["kv"] = {
+      get: async () => {
+        throw new Error("kv down");
+      },
+    };
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+
+    const response = await appWithKey(kv).fetch(
+      post(validBody, await signer.signedHeaders(validBody)),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      dynamic_variables: {
+        booking_enabled: "unknown",
+        guest_status: "unknown",
+      },
+    });
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.event).toBe("kv.read");
+    expect(parsed.outcome).toBe("kv_error");
+    expect(parsed.error).toContain("kv down");
+  });
+
+  it("answers booking_enabled unknown when the kv read never resolves", async () => {
+    // Sign before the clock is faked; webcrypto completion hooks need real timers.
+    const headers = await signer.signedHeaders(validBody);
+    const kv: AppDeps["kv"] = {
+      get: () => new Promise<never>(() => {}),
+    };
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pending = appWithKey(kv).fetch(post(validBody, headers));
+      // The handler reaches the flag read (and registers its timeout) only
+      // after real macrotask turns, so spin until the fake clock has the timer.
+      while (vi.getTimerCount() === 0) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      await vi.advanceTimersByTimeAsync(2600);
+      const response = await pending;
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({
+        dynamic_variables: {
+          booking_enabled: "unknown",
+          guest_status: "unknown",
+        },
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
