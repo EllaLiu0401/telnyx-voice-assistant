@@ -89,7 +89,9 @@ async function main(): Promise<void> {
     }
   }
   if (!target) {
-    throw new Error("PHONE_NUMBER was not found in the account's phone numbers.");
+    throw new Error(
+      "PHONE_NUMBER was not found in the account's phone numbers.",
+    );
   }
 
   const updated = await telnyx.phoneNumbers.update(target.id, {

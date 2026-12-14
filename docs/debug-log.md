@@ -6,6 +6,7 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 
 ```markdown
 ### <YYYY-MM-DD> — <short title>
+
 - Date:
 - Symptom:
 - Signal (log line / metric):
@@ -16,6 +17,7 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 ```
 
 ### 2026-12-14 — TypeScript 7 did not auto-discover @types/node
+
 - Date: 2026-12-14
 - Symptom: `npm run typecheck` failed on scripts/lib/telnyx.ts with `error TS2591: Cannot find name 'process'` even though `@types/node` was installed.
 - Signal (log line / metric): `scripts/lib/telnyx.ts(3,16): error TS2591: Cannot find name 'process'. Do you need to install type definitions for node?`
@@ -25,6 +27,7 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Guardrail: typecheck must pass on a clean checkout; `process` is the first thing any new script touches.
 
 ### 2026-12-14 — connection_id does not belong on PATCH /phone_numbers/{id}/voice
+
 - Date: 2026-12-14
 - Symptom: push-assistant plan said to set the phone number's voice `connection_id` via PATCH `/v2/phone_numbers/{id}/voice`, but that endpoint cannot do it.
 - Signal (log line / metric): official OpenAPI for `UpdatePhoneNumberVoiceSettingsRequest` (developers.telnyx.com, "Update a phone number with voice settings") has no `connection_id` in the request body — the SDK's `VoiceUpdateParams` matches. `connection_id` appears in that endpoint's response only.

@@ -1,5 +1,3 @@
 {
-  "plugin": [
-    "@telnyx/opencode"
-  ]
+  "plugin": ["@telnyx/opencode"]
 }

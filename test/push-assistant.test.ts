@@ -6,7 +6,10 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("../scripts/lib/telnyx", () => ({ telnyx: {} }));
 
-import { findExistingAssistant, loadAssistantConfig } from "../scripts/push-assistant";
+import {
+  findExistingAssistant,
+  loadAssistantConfig,
+} from "../scripts/push-assistant";
 
 const assistantJsonPath = fileURLToPath(
   new URL("../assistant/assistant.json", import.meta.url),
@@ -38,9 +41,9 @@ describe("loadAssistantConfig", () => {
     expect(config.voice_settings?.voice_speed).toBe(0.9);
     expect(config.transcription?.model).toBe("deepgram/flux");
     expect(config.transcription?.language).toBe("en");
-    expect(
-      config.transcription?.settings?.keyterm,
-    ).toBe("Telnyxview,Sydney,harbour,suite,check-in,check-out,booking");
+    expect(config.transcription?.settings?.keyterm).toBe(
+      "Telnyxview,Sydney,harbour,suite,check-in,check-out,booking",
+    );
   });
 
   it("rejects a config with missing required fields", () => {
@@ -85,6 +88,8 @@ describe("findExistingAssistant", () => {
   });
 
   it("returns undefined for an empty list", () => {
-    expect(findExistingAssistant([], "Telnyxview Hotel Sydney")).toBeUndefined();
+    expect(
+      findExistingAssistant([], "Telnyxview Hotel Sydney"),
+    ).toBeUndefined();
   });
 });
