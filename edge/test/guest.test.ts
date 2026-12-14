@@ -69,13 +69,14 @@ describe("guestStatus", () => {
     expect(guestStatus(stay, "2026-12-14")).toBe("in_house");
   });
 
-  it("is returning on the check-out day", () => {
-    expect(guestStatus(stay, "2026-12-16")).toBe("returning");
+  it("is in_house on the check-out day and booked the day after", () => {
+    expect(guestStatus(stay, "2026-12-16")).toBe("in_house");
+    expect(guestStatus(stay, "2026-12-17")).toBe("booked");
   });
 
-  it("is returning before the stay and after check-out", () => {
-    expect(guestStatus(stay, "2026-12-09")).toBe("returning");
-    expect(guestStatus(stay, "2026-12-20")).toBe("returning");
+  it("is booked before the stay and after check-out", () => {
+    expect(guestStatus(stay, "2026-12-09")).toBe("booked");
+    expect(guestStatus(stay, "2026-12-20")).toBe("booked");
   });
 });
 

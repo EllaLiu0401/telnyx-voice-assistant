@@ -46,7 +46,7 @@ export async function guestHmac(phone: string, key: string): Promise<string> {
 export function guestStatus(
   record: unknown,
   todaySydney: string,
-): "new" | "returning" | "in_house" | "unknown" {
+): "new" | "booked" | "in_house" | "unknown" {
   if (record === null) {
     return "new";
   }
@@ -55,11 +55,12 @@ export function guestStatus(
     return "unknown";
   }
   const { check_in, check_out } = parsed.data;
-  // ISO YYYY-MM-DD strings compare correctly as plain strings.
-  if (todaySydney >= check_in && todaySydney < check_out) {
+  // ISO YYYY-MM-DD strings compare correctly as plain strings. The check-out
+  // day still counts as in house: guests remain in the hotel until 11:00.
+  if (todaySydney >= check_in && todaySydney <= check_out) {
     return "in_house";
   }
-  return "returning";
+  return "booked";
 }
 
 // The parts are assembled by hand: Edge locale data could lack en-CA and fall

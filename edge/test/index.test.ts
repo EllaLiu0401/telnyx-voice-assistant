@@ -462,7 +462,7 @@ describe("guest status", () => {
     });
   });
 
-  it("answers guest_status returning for a past stay", async () => {
+  it("answers guest_status booked for a past stay", async () => {
     const kv = kvSplit("true", {
       booking_ref: "TV-ABCD",
       check_in: "2026-12-10",
@@ -474,7 +474,7 @@ describe("guest status", () => {
     );
 
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "returning" },
+      dynamic_variables: { booking_enabled: "true", guest_status: "booked" },
     });
   });
 
