@@ -1,0 +1,232 @@
+import { StatefulActor } from "@telnyx/edge-runtime";
+import { z } from "zod";
+import { todayInSydney } from "./guest";
+import { HOTEL_STATE_KEY } from "./keys";
+
+/** AUD price per night for each room type (docs/contracts.md, Room types). */
+const ROOM_TYPES = {
+  STANDARD_QUEEN: 189,
+  DELUXE_KING: 249,
+  HARBOUR_SUITE: 429,
+} as const;
+
+/** Rooms the hotel can sell per room type and night. */
+const ROOMS_PER_TYPE = 2;
+
+/** Any stay is capped this many nights out, so nights loops stay bounded. */
+const MAX_STAY_NIGHTS = 30;
+
+/** ms per day; every date here is a plain UTC date string, never a wall clock. */
+const MS_PER_DAY = 86_400_000;
+
+type RoomType = keyof typeof ROOM_TYPES;
+
+const ALL_ROOM_TYPES = Object.keys(ROOM_TYPES) as RoomType[];
+
+/** One confirmed booking as stored in the Actor state (docs/contracts.md). */
+type Booking = {
+  booking_ref: string;
+  room_type: RoomType;
+  check_in: string;
+  check_out: string;
+  guest_last_name: string;
+  conversation_id: string;
+};
+
+/** Actor state under HOTEL_STATE_KEY; "booked" holds nights sold per room type. */
+type HotelState = {
+  booked: Record<string, number>;
+  bookings: Record<string, Booking>;
+  byConversation: Record<string, string>;
+};
+
+/** The one `ctx.storage` shape the actor's helpers rely on. */
+type ActorStorage = {
+  get<T>(key: string): Promise<T | undefined>;
+  put<T>(key: string, value: T): Promise<void>;
+};
+
+/** Result of `availability`: either a rejection or one row per requested type. */
+type AvailabilityResult =
+  | { status: "invalid" }
+  | {
+      status: "ok";
+      rooms: {
+        room_type: RoomType;
+        available: number;
+        price_per_night: number;
+        total: number;
+      }[];
+    };
+
+/** Result of `getBooking`; "not_found" covers wrong name and unknown ref alike (AGENTS A5). */
+type GetBookingResult =
+  | { status: "not_found" }
+  | {
+      status: "found";
+      booking: {
+        booking_ref: string;
+        room_type: RoomType;
+        check_in: string;
+        check_out: string;
+      };
+    };
+
+/**
+ * Read one entry of a plain record without hitting prototype built-ins:
+ * state comes back from storage as objects, so `record["constructor"]`
+ * would silently return Object's constructor instead of undefined.
+ */
+function own<T>(record: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
+/** Fresh empty state; a function so no caller can share a mutable object. */
+function emptyState(): HotelState {
+  return { booked: {}, bookings: {}, byConversation: {} };
+}
+
+/** Stored state or a fresh empty one; no transaction, single plain read. */
+async function readState(storage: ActorStorage): Promise<HotelState> {
+  return (await storage.get<HotelState>(HOTEL_STATE_KEY)) ?? emptyState();
+}
+
+/** Night counter key: one entry per date and room type actually sold. */
+function nightKey(date: string, roomType: RoomType): string {
+  return `${date}|${roomType}`;
+}
+
+/** Free rooms of one type on one night. */
+function freeRooms(
+  state: HotelState,
+  date: string,
+  roomType: RoomType,
+): number {
+  return ROOMS_PER_TYPE - (own(state.booked, nightKey(date, roomType)) ?? 0);
+}
+
+/** Fewest free rooms across the stay's nights: that is what a booking needs. */
+function minFreeRooms(
+  state: HotelState,
+  checkIn: string,
+  nights: number,
+  roomType: RoomType,
+): number {
+  let lowest = ROOMS_PER_TYPE;
+  for (let night = 0; night < nights; night++) {
+    lowest = Math.min(
+      lowest,
+      freeRooms(state, addDays(checkIn, night), roomType),
+    );
+  }
+  return lowest;
+}
+
+/** Shift an ISO date by n days with pure UTC arithmetic (no DST edge cases in raw strings). */
+export function addDays(isoDate: string, n: number): string {
+  const shifted = Date.parse(`${isoDate}T00:00:00Z`) + n * MS_PER_DAY;
+  return new Date(shifted).toISOString().slice(0, 10);
+}
+
+/** Whole nights between two ISO dates; validStay guarantees a positive integer. */
+function nightsBetween(checkIn: string, checkOut: string): number {
+  const inMs = Date.parse(`${checkIn}T00:00:00Z`);
+  const outMs = Date.parse(`${checkOut}T00:00:00Z`);
+  return (outMs - inMs) / MS_PER_DAY;
+}
+
+/** Hotel policy window: 1+ nights, none in the past, checkout within 30 days. */
+function validStay(checkIn: string, checkOut: string, today: string): boolean {
+  return (
+    checkIn < checkOut &&
+    checkIn >= today &&
+    checkOut <= addDays(today, MAX_STAY_NIGHTS)
+  );
+}
+
+const availabilityArgs = z.object({
+  check_in: z.iso.date(),
+  check_out: z.iso.date(),
+  room_type: z.enum(ALL_ROOM_TYPES).nullish(),
+});
+
+/** Booking ref format the hotel issues: TV- plus 4 uppercase base32 chars (docs/contracts.md). */
+const BOOKING_REF = /^TV-[A-Z2-7]{4}$/;
+
+const getBookingArgs = z.object({
+  // Refs outside the contract format can never be one of ours; "constructor"
+  // and friends must fail here, before any state lookup (AGENTS A5).
+  booking_ref: z.string().regex(BOOKING_REF),
+  guest_last_name: z.string().min(1),
+});
+
+/**
+ * The hotel's single inventory: 3 room types, 2 rooms each, 30 nights out.
+ * Exactly these methods plus book() are remote-callable by design; helpers
+ * stay module-level so callers cannot reach them.
+ */
+export class HotelInventory extends StatefulActor {
+  /** The only clock reads go through; protected, so outside callers cannot fake it. */
+  protected now(): Date {
+    return new Date();
+  }
+
+  /** Availability per room type for a stay; invalid input or stays outside policy get "invalid". */
+  async availability(input: unknown): Promise<AvailabilityResult> {
+    const parsed = availabilityArgs.safeParse(input);
+    if (!parsed.success) {
+      return { status: "invalid" };
+    }
+    const { check_in, check_out, room_type } = parsed.data;
+    if (!validStay(check_in, check_out, todayInSydney(this.now()))) {
+      return { status: "invalid" };
+    }
+    const state = await readState(this.ctx.storage);
+    const nights = nightsBetween(check_in, check_out);
+    const types = room_type ? [room_type] : ALL_ROOM_TYPES;
+    return {
+      status: "ok",
+      rooms: types.map((type) => ({
+        room_type: type,
+        available: minFreeRooms(state, check_in, nights, type),
+        price_per_night: ROOM_TYPES[type],
+        total: ROOM_TYPES[type] * nights,
+      })),
+    };
+  }
+
+  /** Look up a booking; ref and surname together, or the answer is not_found (AGENTS A5). */
+  async getBooking(input: unknown): Promise<GetBookingResult> {
+    const parsed = getBookingArgs.safeParse(input);
+    if (!parsed.success) {
+      return { status: "not_found" };
+    }
+    const { booking_ref, guest_last_name } = parsed.data;
+    const booking = own(
+      (await readState(this.ctx.storage)).bookings,
+      booking_ref,
+    );
+    if (
+      booking === undefined ||
+      booking.guest_last_name.trim().toLowerCase() !==
+        guest_last_name.trim().toLowerCase()
+    ) {
+      // Same answer for unknown ref and wrong surname: nothing to leak.
+      return { status: "not_found" };
+    }
+    return {
+      status: "found",
+      booking: {
+        booking_ref: booking.booking_ref,
+        room_type: booking.room_type,
+        check_in: booking.check_in,
+        check_out: booking.check_out,
+      },
+    };
+  }
+
+  /** Cheap Actor reachability probe the /health route uses. */
+  ping(): "ok" {
+    return "ok";
+  }
+}

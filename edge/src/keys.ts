@@ -4,6 +4,9 @@ export const FLAG_BOOKING_ENABLED = "v1/flags/booking_enabled";
 /** Name of the single HotelInventory Actor instance (docs/contracts.md). */
 export const HOTEL_ACTOR_NAME = "v1/hotel/sydney";
 
+/** Key under which the HotelInventory Actor stores its whole state (AGENTS B3). */
+export const HOTEL_STATE_KEY = "v1/state";
+
 /** KV key holding one guest's index record, addressed by the caller's phone HMAC. */
 export function guestKey(hmacHex: string): string {
   return `v1/guest/${hmacHex}`;
