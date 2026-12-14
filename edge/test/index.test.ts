@@ -71,6 +71,13 @@ describe("route table", () => {
     expect(response.status).toBe(401);
   });
 
+  it("answers 413 when content-length is over the webhook body cap", async () => {
+    const request = post(validBody, await signer.signedHeaders(validBody));
+    request.headers.set("content-length", "70000");
+    const response = await appWithKey().fetch(request);
+    expect(response.status).toBe(413);
+  });
+
   it("answers 200 ok on GET /health", async () => {
     const response = await appWithKey().fetch(
       new Request("https://edge.example.com/health"),
@@ -148,5 +155,52 @@ describe("webhook logging", () => {
       "error",
     ]);
     expect(parsed.outcome).toBe("bad_signature");
+  });
+
+  it("keeps the fixed variables and a null caller_masked when telnyx_end_user_target is a number", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+
+    const body = JSON.stringify({
+      data: {
+        payload: {
+          telnyx_conversation_id: "cs-77",
+          call_control_id: "cc-1",
+          telnyx_end_user_target: 61491570006,
+        },
+      },
+    });
+    const response = await appWithKey().fetch(
+      post(body, await signer.signedHeaders(body)),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+    });
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.outcome).toBe("ok");
+    expect(parsed.conversation_id).toBe("cs-77");
+    expect(parsed.caller_masked).toBeNull();
+  });
+
+  it("logs a bad_payload line whose error starts with json: for a non-JSON body", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+
+    const response = await appWithKey().fetch(
+      post("not json", await signer.signedHeaders("not json")),
+    );
+    await response.text();
+
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.outcome).toBe("bad_payload");
+    expect(parsed.error).toMatch(/^json:/);
   });
 });

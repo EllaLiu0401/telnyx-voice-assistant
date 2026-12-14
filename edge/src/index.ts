@@ -22,19 +22,35 @@ const DYNAMIC_VARIABLES = {
   guestStatus: "guest_status",
 } as const;
 
+// Webhook payloads are a few hundred bytes; anything bigger is refused before
+// the body is ever read into memory.
+const MAX_WEBHOOK_BODY_BYTES = 65536;
+
+// Lenient on purpose: a single field with an unexpected type loses only that
+// field, so the call continues instead of degrading to "unknown" (AGENTS D1).
 const webhookBodySchema = z.object({
   data: z
     .object({
       payload: z
         .object({
-          telnyx_conversation_id: z.string().nullish(),
-          call_control_id: z.string().nullish(),
-          telnyx_end_user_target: z.string().nullish(),
+          telnyx_conversation_id: z.string().nullish().catch(null),
+          call_control_id: z.string().nullish().catch(null),
+          telnyx_end_user_target: z.string().nullish().catch(null),
         })
-        .nullish(),
+        .nullish()
+        .catch(null),
     })
-    .nullish(),
+    .nullish()
+    .catch(null),
 });
+
+/** Short cause for a log field; only the error text, never the body or the key. */
+function shortError(err: unknown): string {
+  if (err instanceof Error) {
+    return `${err.name}: ${err.message}`.slice(0, 120);
+  }
+  return "unknown";
+}
 
 /** Build the app; the one route table (AGENTS C3) lives only here. */
 export function createApp(deps: AppDeps): {
@@ -100,34 +116,76 @@ async function handleDynamicVars(
   const startedAt = Date.now();
   const latencyMs = (): number => Date.now() - startedAt;
 
-  try {
-    const rawBody = await req.text();
-    const publicKey = await getPublicKey();
-    if (!publicKey) {
-      // Answer exactly like a bad signature so callers learn nothing about our configuration.
-      log("webhook.dynamic_vars", {
-        level: "error",
-        node: "dynamic_vars",
-        outcome: "unauthorized",
-        latency_ms: latencyMs(),
-      });
-      return Response.json({ error: "invalid signature" }, { status: 401 });
-    }
+  const contentLength = Number(req.headers.get("content-length"));
+  if (contentLength > MAX_WEBHOOK_BODY_BYTES) {
+    log("webhook.dynamic_vars", {
+      level: "warn",
+      node: "dynamic_vars",
+      outcome: "bad_payload",
+      error: "too_large",
+      latency_ms: latencyMs(),
+    });
+    return new Response("payload too large", { status: 413 });
+  }
 
-    const verified = await verifySignature(rawBody, req.headers, publicKey);
-    if (!verified.ok) {
+  // A failing read answers exactly like a bad signature, so callers learn
+  // nothing about what broke on our side.
+  let rawBody: string;
+  let publicKey: string | null;
+  try {
+    rawBody = await req.text();
+    publicKey = await getPublicKey();
+  } catch {
+    log("webhook.dynamic_vars", {
+      level: "error",
+      node: "dynamic_vars",
+      outcome: "unauthorized",
+      latency_ms: latencyMs(),
+    });
+    return Response.json({ error: "invalid signature" }, { status: 401 });
+  }
+
+  if (!publicKey) {
+    // Answer exactly like a bad signature so callers learn nothing about our configuration.
+    log("webhook.dynamic_vars", {
+      level: "error",
+      node: "dynamic_vars",
+      outcome: "unauthorized",
+      latency_ms: latencyMs(),
+    });
+    return Response.json({ error: "invalid signature" }, { status: 401 });
+  }
+
+  const verified = await verifySignature(rawBody, req.headers, publicKey);
+  if (!verified.ok) {
+    log("webhook.dynamic_vars", {
+      level: "warn",
+      node: "dynamic_vars",
+      outcome: "bad_signature",
+      error: verified.reason,
+      latency_ms: latencyMs(),
+    });
+    return Response.json({ error: "invalid signature" }, { status: 401 });
+  }
+
+  // Only post-verification work runs inside this catch-all (AGENTS D1).
+  try {
+    let parsedBody: unknown;
+    try {
+      parsedBody = JSON.parse(rawBody);
+    } catch (err) {
       log("webhook.dynamic_vars", {
         level: "warn",
         node: "dynamic_vars",
-        outcome: "bad_signature",
-        error: verified.reason,
+        outcome: "bad_payload",
+        error: `json:${shortError(err)}`,
         latency_ms: latencyMs(),
       });
-      return Response.json({ error: "invalid signature" }, { status: 401 });
+      return Response.json(unknownVariables());
     }
 
     try {
-      const body = webhookBodySchema.parse(JSON.parse(rawBody));
+      const body = webhookBodySchema.parse(parsedBody);
       const payload = body.data?.payload;
       const conversationId =
         payload?.telnyx_conversation_id ?? payload?.call_control_id ?? null;
@@ -139,21 +197,23 @@ async function handleDynamicVars(
         latency_ms: latencyMs(),
       });
       return Response.json(fixedVariables());
-    } catch {
+    } catch (err) {
       log("webhook.dynamic_vars", {
         level: "warn",
         node: "dynamic_vars",
         outcome: "bad_payload",
+        error: `schema:${shortError(err)}`,
         latency_ms: latencyMs(),
       });
       return Response.json(unknownVariables());
     }
-  } catch {
+  } catch (err) {
     // The call must survive any unexpected failure with usable defaults (AGENTS D1).
     log("webhook.dynamic_vars", {
       level: "error",
       node: "dynamic_vars",
       outcome: "degraded_default",
+      error: shortError(err),
       latency_ms: latencyMs(),
     });
     return Response.json(unknownVariables());
