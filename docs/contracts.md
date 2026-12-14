@@ -55,6 +55,10 @@ Inventory: 3 room types × 2 rooms per night × next 30 nights, initialised from
 | `DELUXE_KING`    | 249           |
 | `HARBOUR_SUITE`  | 429           |
 
+## Hotel policy
+
+- Check-in from 15:00, check-out by 11:00 (Australia/Sydney).
+
 ## Booking reference
 
 Format: `TV-` + 4 uppercase base32 characters.
