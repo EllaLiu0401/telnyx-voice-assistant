@@ -1,0 +1,25 @@
+{
+  "name": "telnyxview-hotel",
+  "version": "0.1.0",
+  "description": "Telnyx Edge function: dynamic-variables webhook, MCP server and actors for the Telnyxview Hotel voice assistant",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "types": "telnyx-edge types"
+  },
+  "dependencies": {
+    "@telnyx/edge-runtime": "0.16.2",
+    "telnyx": "7.35.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

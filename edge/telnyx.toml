@@ -1,0 +1,11 @@
+name = "telnyxview-hotel"
+main = "src/index.ts"
+compatibility_date = "2026-05-01"
+
+[[secrets]]
+binding = "TELNYX_PUBLIC_KEY"
+name = "TELNYX_PUBLIC_KEY"
+
+[edge_compute]
+func_id = "ac31a055-b5b0-42ef-8560-c17257b36273"
+func_name = "telnyxview-hotel"
