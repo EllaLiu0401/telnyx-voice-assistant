@@ -1,0 +1,20 @@
+{
+  "name": "telnyx-voice-assistant",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "push:assistant": "tsx scripts/push-assistant.ts"
+  },
+  "dependencies": {
+    "telnyx": "7.35.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
