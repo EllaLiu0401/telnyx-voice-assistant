@@ -1,6 +1,7 @@
 import { env } from "@telnyx/edge-runtime";
 import { z } from "zod";
-import { FLAG_BOOKING_ENABLED } from "./keys";
+import { guestHmac, guestStatus, normalizePhone, todayInSydney } from "./guest";
+import { FLAG_BOOKING_ENABLED, guestKey } from "./keys";
 import { log, maskPhone } from "./log";
 import { withTimeout } from "./timeout";
 import { verifySignature } from "./verify";
@@ -10,13 +11,16 @@ type SecretLookup =
   | { ok: false; cause: "secret_missing" | "secret_read_failed" };
 
 type GetPublicKey = () => Promise<SecretLookup>;
+type GetHmacKey = () => Promise<SecretLookup>;
 
 /** Dependencies injected into the app so route handling stays testable. */
 export interface AppDeps {
   getPublicKey: GetPublicKey;
+  /** Reader for the GUEST_HMAC_KEY secret; same caching shape as getPublicKey. */
+  getHmacKey: GetHmacKey;
   /** KV store backing flag and guest reads; the deployed app uses env.HOTEL_KV. */
   kv: { get(key: string, options: { type: "json" }): Promise<unknown> };
-  /** Clock source; step 2b uses it for "today". */
+  /** Clock source; the guest read uses it for "today" in Sydney. */
   now: () => Date;
 }
 
@@ -144,6 +148,68 @@ async function readBookingFlag(
   }
 }
 
+/**
+ * Look up the caller's guest record and classify it; any failure degrades to
+ * "unknown" instead of throwing (AGENTS D1). The result routes and greets only,
+ * never authorizes (AGENTS A5).
+ */
+async function readGuestStatus(
+  deps: AppDeps,
+  callerRaw: string | null,
+  conversationId: string | null,
+  callerMasked: string | null,
+): Promise<string> {
+  const phone = normalizePhone(callerRaw);
+  if (phone === null) {
+    // Nothing identifiable to look up and nothing worth a log line.
+    return "unknown";
+  }
+  const startedAt = Date.now();
+  try {
+    const secret = await deps.getHmacKey();
+    if (!secret.ok) {
+      log("kv.read", {
+        level: "error",
+        conversation_id: conversationId,
+        caller_masked: callerMasked,
+        node: "guest",
+        outcome: "kv_error",
+        error: secret.cause,
+        latency_ms: Date.now() - startedAt,
+      });
+      return "unknown";
+    }
+    const guestRecordKey = guestKey(await guestHmac(phone, secret.key));
+    const record = await withTimeout(
+      deps.kv.get(guestRecordKey, { type: "json" }),
+      2500,
+      "kv.guest",
+    );
+    const status = guestStatus(record, todayInSydney(deps.now()));
+    log("kv.read", {
+      level: "info",
+      conversation_id: conversationId,
+      caller_masked: callerMasked,
+      node: "guest",
+      outcome: "ok",
+      latency_ms: Date.now() - startedAt,
+    });
+    return status;
+  } catch (err) {
+    // The phone, HMAC, key and record never reach a log line (AGENTS A6).
+    log("kv.read", {
+      level: "error",
+      conversation_id: conversationId,
+      caller_masked: callerMasked,
+      node: "guest",
+      outcome: "kv_error",
+      error: shortError(err),
+      latency_ms: Date.now() - startedAt,
+    });
+    return "unknown";
+  }
+}
+
 /** The safe answer for any failure: every variable "unknown" (AGENTS D1). */
 function unknownVariables(): { dynamic_variables: Record<string, string> } {
   return {
@@ -237,12 +303,14 @@ async function handleDynamicVars(
       const payload = body.data?.payload;
       const conversationId =
         payload?.telnyx_conversation_id ?? payload?.call_control_id ?? null;
-      const callerMasked = maskPhone(payload?.telnyx_end_user_target);
-      const bookingEnabled = await readBookingFlag(
-        deps.kv,
-        conversationId,
-        callerMasked,
-      );
+      const callerRaw = payload?.telnyx_end_user_target ?? null;
+      const callerMasked = maskPhone(callerRaw);
+      // Both reads degrade to "unknown" instead of throwing, so one slow or
+      // broken read cannot break the other (AGENTS D1).
+      const [bookingEnabled, guestStatusValue] = await Promise.all([
+        readBookingFlag(deps.kv, conversationId, callerMasked),
+        readGuestStatus(deps, callerRaw, conversationId, callerMasked),
+      ]);
       // A Telnyx payload change would otherwise vanish as silent null IDs in "ok" lines.
       const missingIds = conversationId === null;
       log("webhook.dynamic_vars", {
@@ -257,7 +325,7 @@ async function handleDynamicVars(
       return Response.json({
         dynamic_variables: {
           [DYNAMIC_VARIABLES.bookingEnabled]: bookingEnabled,
-          [DYNAMIC_VARIABLES.guestStatus]: "unknown",
+          [DYNAMIC_VARIABLES.guestStatus]: guestStatusValue,
         },
       });
     } catch (err) {
@@ -303,8 +371,29 @@ async function getPublicKey(): Promise<SecretLookup> {
   }
 }
 
+let cachedHmacKey: string | null = null;
+
+/** Read the guest HMAC secret (AGENTS A6) once and cache it in module memory; failures are returned as a cause, never thrown. */
+async function getHmacKey(): Promise<SecretLookup> {
+  if (cachedHmacKey !== null) {
+    return { ok: true, key: cachedHmacKey };
+  }
+  try {
+    const key = await env.SECRETS.get("GUEST_HMAC_KEY");
+    if (key) {
+      cachedHmacKey = key;
+      return { ok: true, key };
+    }
+    return { ok: false, cause: "secret_missing" };
+  } catch {
+    // A rejected secret read behaves like a missing secret, so the webhook still answers instead of crashing.
+    return { ok: false, cause: "secret_read_failed" };
+  }
+}
+
 const app = createApp({
   getPublicKey,
+  getHmacKey,
   // Lazy on purpose: touching env.HOTEL_KV at module load would crash every
   // route on a binding problem; here the failure surfaces as a logged
   // kv_error inside readBookingFlag instead.
