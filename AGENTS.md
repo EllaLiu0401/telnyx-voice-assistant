@@ -38,14 +38,14 @@ Routing lives in the Telnyx Conversation Workflow (JSON in this repo, pushed by 
 
 - B1 One Actor class, `HotelInventory`, one instance. The ONLY method that mutates data is `book()`. Check inventory, decrement, write booking and write the idempotency key all happen inside that one method.
 - B2 KV has exactly two key kinds: `v1/flags/booking_enabled` (set by a human, code only reads it) and `v1/guest/<hmac>` (written once after a successful `book()`, with `expirationTtl` until checkout + 1 day). No read-modify-write on KV.
-- B3 All KV keys and Actor names come from one `src/keys.ts`. `v1/` prefix; only `a-zA-Z0-9-_/=.` characters.
+- B3 All KV keys and Actor names come from one `edge/src/keys.ts`. `v1/` prefix; only `a-zA-Z0-9-_/=.` characters.
 - B4 Any change to a stored shape updates docs/contracts.md and bumps the prefix (`v2/`). No in-place migrations.
 
 ### C. Write it once
 
 - C1 Scripts call the Telnyx API only through one official SDK client in `scripts/lib/telnyx.ts`. No hand-written fetch to api.telnyx.com.
 - C2 Edge code makes outbound calls only through one `callWithTimeout()` (AbortSignal.timeout + log).
-- C3 One entry file, one route table: `/webhook/dynamic-vars`, `/mcp`, `/health`. Auth and validation are shared functions.
+- C3 One entry file (`edge/src/index.ts`), one route table: `/webhook/dynamic-vars`, `/mcp`, `/health`. Auth and validation are shared functions.
 - C4 One `log(event, fields)` with exactly these fields: ts, level, event, conversation_id, caller_masked, node, outcome, latency_ms, error.
 - C5 MCP tools build results only with `reply(text, data)` and `fail(text)`.
 - C6 No new dependency without a one-line justification. Prefer official packages.

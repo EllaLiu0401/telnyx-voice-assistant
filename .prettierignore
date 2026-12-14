@@ -3,3 +3,4 @@ node_modules
 dist
 .telnyx
 coverage
+edge/telnyx-env.d.ts
