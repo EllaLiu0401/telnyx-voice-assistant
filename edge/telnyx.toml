@@ -6,6 +6,13 @@ compatibility_date = "2026-05-01"
 binding = "TELNYX_PUBLIC_KEY"
 name = "TELNYX_PUBLIC_KEY"
 
+[[secrets]]
+binding = "GUEST_HMAC_KEY"
+name = "GUEST_HMAC_KEY"
+
+[storage.kv.HOTEL_KV]
+id = "c52f272d-e4bd-47bf-aaec-d5434167fef7"
+
 [edge_compute]
 func_id = "ac31a055-b5b0-42ef-8560-c17257b36273"
 func_name = "telnyxview-hotel"
