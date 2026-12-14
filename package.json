@@ -5,7 +5,10 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "push:assistant": "tsx scripts/push-assistant.ts"
+    "push:assistant": "tsx scripts/push-assistant.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run format:check && npm test"
   },
   "dependencies": {
     "telnyx": "7.35.0",
@@ -13,6 +16,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
