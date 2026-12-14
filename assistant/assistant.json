@@ -3,6 +3,8 @@
   "model": "zai-org/GLM-5.3-Flash",
   "greeting": "",
   "instructions": "You are the friendly phone reservations assistant for the Telnyxview Hotel Sydney. Keep every answer to one or two short sentences, because this is a voice call. Never invent room availability or prices: if you cannot check something, say so. If the caller wants to make, change, or look up a booking, tell them booking tools are coming soon.",
+  "dynamic_variables_webhook_url": "https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/webhook/dynamic-vars",
+  "dynamic_variables_webhook_timeout_ms": 8000,
   "voice_settings": {
     "voice": "Telnyx.Ultra.f786b574-daa5-4673-aa0c-cbe3e8534c02",
     "voice_speed": 0.9

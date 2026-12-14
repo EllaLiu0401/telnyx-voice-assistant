@@ -46,6 +46,15 @@ describe("loadAssistantConfig", () => {
     );
   });
 
+  it("keeps the dynamic variables webhook fields from the real assistant config", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+
+    expect(config.dynamic_variables_webhook_url).toBe(
+      "https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/webhook/dynamic-vars",
+    );
+    expect(config.dynamic_variables_webhook_timeout_ms).toBe(8000);
+  });
+
   it("rejects a config with missing required fields", () => {
     const invalidPath = join(tmpDir, "invalid-assistant.json");
     writeFileSync(invalidPath, JSON.stringify({ name: "No instructions" }));

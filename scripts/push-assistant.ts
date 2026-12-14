@@ -14,6 +14,13 @@ const assistantConfigSchema = z.object({
   model: z.string().min(1),
   greeting: z.string(),
   instructions: z.string().min(1),
+  dynamic_variables_webhook_url: z.string().url().optional(),
+  dynamic_variables_webhook_timeout_ms: z
+    .number()
+    .int()
+    .min(1)
+    .max(10000)
+    .optional(),
   voice_settings: z
     .object({
       voice: z.string().min(1),
