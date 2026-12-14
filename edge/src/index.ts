@@ -10,14 +10,13 @@ type SecretLookup =
   | { ok: true; key: string }
   | { ok: false; cause: "secret_missing" | "secret_read_failed" };
 
-type GetPublicKey = () => Promise<SecretLookup>;
-type GetHmacKey = () => Promise<SecretLookup>;
+type SecretReader = () => Promise<SecretLookup>;
 
 /** Dependencies injected into the app so route handling stays testable. */
 export interface AppDeps {
-  getPublicKey: GetPublicKey;
+  getPublicKey: SecretReader;
   /** Reader for the GUEST_HMAC_KEY secret; same caching shape as getPublicKey. */
-  getHmacKey: GetHmacKey;
+  getHmacKey: SecretReader;
   /** KV store backing flag and guest reads; the deployed app uses env.HOTEL_KV. */
   kv: { get(key: string, options: { type: "json" }): Promise<unknown> };
   /** Clock source; the guest read uses it for "today" in Sydney. */
@@ -246,11 +245,12 @@ async function handleDynamicVars(
   try {
     rawBody = await req.text();
     secret = await deps.getPublicKey();
-  } catch {
+  } catch (err) {
     log("webhook.dynamic_vars", {
       level: "error",
       node: "dynamic_vars",
       outcome: "unauthorized",
+      error: shortError(err),
       latency_ms: latencyMs(),
     });
     return Response.json({ error: "invalid signature" }, { status: 401 });
@@ -351,49 +351,37 @@ async function handleDynamicVars(
   }
 }
 
-let cachedPublicKey: string | null = null;
+// Tied to telnyx-env.d.ts, so `telnyx-edge types` regenerations keep it in sync.
+type SecretName = Parameters<typeof env.SECRETS.get>[0];
 
-/** Read the webhook public key once and cache it in module memory (AGENTS A1); failures are returned as a cause, never thrown. */
-async function getPublicKey(): Promise<SecretLookup> {
-  if (cachedPublicKey !== null) {
-    return { ok: true, key: cachedPublicKey };
+const cachedSecrets = new Map<string, string>();
+
+/** Read a secret once and cache it in module memory (AGENTS A1); a hung read degrades via withTimeout, failures are returned as a cause, never thrown. */
+async function cachedSecret(name: SecretName): Promise<SecretLookup> {
+  const cached = cachedSecrets.get(name);
+  if (cached !== undefined) {
+    return { ok: true, key: cached };
   }
   try {
-    const key = await env.SECRETS.get("TELNYX_PUBLIC_KEY");
+    const key = await withTimeout(
+      env.SECRETS.get(name),
+      2500,
+      "secrets." + name,
+    );
     if (key) {
-      cachedPublicKey = key;
+      cachedSecrets.set(name, key);
       return { ok: true, key };
     }
     return { ok: false, cause: "secret_missing" };
   } catch {
-    // A rejected secret read behaves like a missing secret, so the webhook answers 401 instead of crashing.
-    return { ok: false, cause: "secret_read_failed" };
-  }
-}
-
-let cachedHmacKey: string | null = null;
-
-/** Read the guest HMAC secret (AGENTS A6) once and cache it in module memory; failures are returned as a cause, never thrown. */
-async function getHmacKey(): Promise<SecretLookup> {
-  if (cachedHmacKey !== null) {
-    return { ok: true, key: cachedHmacKey };
-  }
-  try {
-    const key = await env.SECRETS.get("GUEST_HMAC_KEY");
-    if (key) {
-      cachedHmacKey = key;
-      return { ok: true, key };
-    }
-    return { ok: false, cause: "secret_missing" };
-  } catch {
-    // A rejected secret read behaves like a missing secret, so the webhook still answers instead of crashing.
+    // A rejected or hung secret read behaves like a missing secret, so the webhook answers instead of crashing.
     return { ok: false, cause: "secret_read_failed" };
   }
 }
 
 const app = createApp({
-  getPublicKey,
-  getHmacKey,
+  getPublicKey: () => cachedSecret("TELNYX_PUBLIC_KEY"),
+  getHmacKey: () => cachedSecret("GUEST_HMAC_KEY"),
   // Lazy on purpose: touching env.HOTEL_KV at module load would crash every
   // route on a binding problem; here the failure surfaces as a logged
   // kv_error inside readBookingFlag instead.
