@@ -21,10 +21,10 @@ Deployed base URL: https://telnyxview-hotel-ac31a055-b.telnyxcompute.com (Telnyx
 
 ## Dynamic variables
 
-| Variable          | Values                                          | Notes                                                                                                                                                                           |
-| ----------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `booking_enabled` | "true" \| "false" \| "unknown"                  | From KV `v1/flags/booking_enabled`                                                                                                                                              |
-| `guest_status`    | "new" \| "returning" \| "in_house" \| "unknown" | `"in_house"` = today's date in Australia/Sydney is within `[check_in, check_out)`; `"returning"` = a guest index exists but the guest is not in house; `"new"` = no guest index |
+| Variable          | Values                                       | Notes                                                                                                                                                                                                                  |
+| ----------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `booking_enabled` | "true" \| "false" \| "unknown"               | From KV `v1/flags/booking_enabled`                                                                                                                                                                                     |
+| `guest_status`    | "new" \| "booked" \| "in_house" \| "unknown" | `"in_house"` = today's date in Australia/Sydney is within `[check_in, check_out]` inclusive; `"booked"` = a guest index exists (an active or upcoming booking) but the guest is not in house; `"new"` = no guest index |
 
 Assistant setting: `dynamic_variables_webhook_timeout_ms` = 8000.
 
