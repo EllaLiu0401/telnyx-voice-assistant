@@ -127,9 +127,11 @@ async function main(): Promise<void> {
     "../assistant/assistant.json",
   );
   const config = loadAssistantConfig(configPath);
+  // Resolve the phone number before any write, so a missing or unknown
+  // PHONE_NUMBER fails fast instead of after the live assistant was changed.
+  const phoneNumberId = await findPhoneNumberId(requirePhoneNumber());
   const assistant = await upsertAssistant(config);
   const texmlAppId = requireTexmlAppId(assistant);
-  const phoneNumberId = await findPhoneNumberId(requirePhoneNumber());
   const updated = await bindNumberToTexmlApp(phoneNumberId, texmlAppId);
 
   console.log(`assistant_id=${assistant.id}`);
