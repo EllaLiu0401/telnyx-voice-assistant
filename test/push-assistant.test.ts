@@ -9,6 +9,7 @@ vi.mock("../scripts/lib/telnyx", () => ({ telnyx: {} }));
 import {
   findExistingAssistant,
   loadAssistantConfig,
+  replaceHangupPlaceholder,
 } from "../scripts/push-assistant";
 
 const assistantJsonPath = fileURLToPath(
@@ -29,7 +30,7 @@ describe("loadAssistantConfig", () => {
     expect(config.greeting).toBe("");
     expect(config.instructions.length).toBeGreaterThan(0);
     expect(config.conversation_flow.start_node_id).toBe("greeting");
-    expect(config.conversation_flow.nodes).toHaveLength(2);
+    expect(config.conversation_flow.nodes).toHaveLength(6);
   });
 
   it("keeps voice_settings and transcription from the real assistant config", () => {
@@ -55,6 +56,14 @@ describe("loadAssistantConfig", () => {
     expect(config.dynamic_variables_webhook_timeout_ms).toBe(8000);
   });
 
+  it("keeps dynamic_variables from the real assistant config", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    expect(config.dynamic_variables).toEqual({
+      booking_enabled: "unknown",
+      guest_status: "unknown",
+    });
+  });
+
   it("rejects a config with missing required fields", () => {
     const invalidPath = join(tmpDir, "invalid-assistant.json");
     writeFileSync(invalidPath, JSON.stringify({ name: "No instructions" }));
@@ -76,6 +85,172 @@ describe("loadAssistantConfig", () => {
     );
 
     expect(() => loadAssistantConfig(invalidPath)).toThrow();
+  });
+});
+
+describe("conversation_flow structure", () => {
+  it("has greeting edges in the order in_house, booking_paused, then default", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown>
+    >;
+    const greetingEdges = edges.filter(
+      (e) => (e as { start_node_id: string }).start_node_id === "greeting",
+    );
+    expect(greetingEdges).toHaveLength(3);
+
+    const firstCondition = (
+      greetingEdges[0] as { condition: Record<string, unknown> }
+    ).condition;
+    expect(firstCondition.type).toBe("expression");
+    expect((firstCondition.expression as Record<string, unknown>).op).toBe(
+      "==",
+    );
+    expect(
+      (
+        (firstCondition.expression as Record<string, unknown>).left as Record<
+          string,
+          unknown
+        >
+      ).name,
+    ).toBe("guest_status");
+    expect(
+      (
+        (firstCondition.expression as Record<string, unknown>).right as Record<
+          string,
+          unknown
+        >
+      ).value,
+    ).toBe("in_house");
+    expect(
+      (greetingEdges[0] as { target: Record<string, unknown> }).target.node_id,
+    ).toBe("in_house");
+
+    const secondCondition = (
+      greetingEdges[1] as { condition: Record<string, unknown> }
+    ).condition;
+    expect(secondCondition.type).toBe("expression");
+    expect((secondCondition.expression as Record<string, unknown>).op).toBe(
+      "==",
+    );
+    expect(
+      (
+        (secondCondition.expression as Record<string, unknown>).left as Record<
+          string,
+          unknown
+        >
+      ).name,
+    ).toBe("booking_enabled");
+    expect(
+      (
+        (secondCondition.expression as Record<string, unknown>).right as Record<
+          string,
+          unknown
+        >
+      ).value,
+    ).toBe("false");
+    expect(
+      (greetingEdges[1] as { target: Record<string, unknown> }).target.node_id,
+    ).toBe("booking_paused");
+
+    const thirdCondition = (
+      greetingEdges[2] as { condition: Record<string, unknown> }
+    ).condition;
+    expect(thirdCondition.type).toBe("default");
+    expect(
+      (greetingEdges[2] as { target: Record<string, unknown> }).target.node_id,
+    ).toBe("intent");
+  });
+
+  it("has exactly one default edge on every speak node with outgoing edges", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const nodes = config.conversation_flow.nodes as Array<
+      Record<string, unknown> & { id: string; type: string }
+    >;
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        start_node_id: string;
+        condition: { type: string };
+      }
+    >;
+
+    const speakNodes = nodes.filter((n) => n.type === "speak");
+    for (const node of speakNodes) {
+      const outgoing = edges.filter((e) => e.start_node_id === node.id);
+      if (outgoing.length > 0) {
+        const defaults = outgoing.filter((e) => e.condition.type === "default");
+        expect(defaults).toHaveLength(1);
+      }
+    }
+  });
+
+  it("has no default edge on any prompt node", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const nodes = config.conversation_flow.nodes as Array<
+      Record<string, unknown> & { id: string; type: string }
+    >;
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        start_node_id: string;
+        condition: { type: string };
+      }
+    >;
+
+    const promptIds = new Set(
+      nodes.filter((n) => n.type === "prompt").map((n) => n.id),
+    );
+    const defaults = edges.filter(
+      (e) => promptIds.has(e.start_node_id) && e.condition.type === "default",
+    );
+    expect(defaults).toHaveLength(0);
+  });
+
+  it("has every edge pointing to a real node", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const nodeIds = new Set(
+      config.conversation_flow.nodes.map(
+        (n) => (n as Record<string, unknown> & { id: string }).id,
+      ),
+    );
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        target: { type: string; node_id?: string };
+      }
+    >;
+
+    for (const edge of edges) {
+      if (edge.target.type === "node") {
+        expect(nodeIds.has(edge.target.node_id!)).toBe(true);
+      }
+    }
+  });
+});
+
+describe("replaceHangupPlaceholder", () => {
+  it("replaces the placeholder in every tool node", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const replaced = replaceHangupPlaceholder(
+      config,
+      "HANGUP_TOOL_ID",
+      "real-tool-id-123",
+    );
+    const toolNodes = (
+      replaced.conversation_flow.nodes as Array<
+        Record<string, unknown> & { type: string; shared_tool_id?: string }
+      >
+    ).filter((n) => n.type === "tool");
+    expect(toolNodes.length).toBeGreaterThan(0);
+    for (const node of toolNodes) {
+      expect(node.shared_tool_id).toBe("real-tool-id-123");
+    }
+    expect(JSON.stringify(replaced)).not.toContain("HANGUP_TOOL_ID");
+  });
+
+  it("throws when the placeholder is still present after replacement", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    expect(() =>
+      replaceHangupPlaceholder(config, "HANGUP_TOOL_ID", "HANGUP_TOOL_ID"),
+    ).toThrow(/still present/);
   });
 });
 

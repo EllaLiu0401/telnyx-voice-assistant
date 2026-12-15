@@ -21,6 +21,7 @@ const assistantConfigSchema = z.object({
     .min(1)
     .max(10000)
     .optional(),
+  dynamic_variables: z.record(z.string(), z.string()).optional(),
   voice_settings: z
     .object({
       voice: z.string().min(1),
@@ -55,6 +56,64 @@ export function findExistingAssistant<T extends { name: string }>(
   name: string,
 ): T | undefined {
   return assistants.find((assistant) => assistant.name === name);
+}
+
+/**
+ * Replaces every exact string occurrence of `placeholder` with `replacement`
+ * inside `config` and re-validates the result.
+ */
+export function replaceHangupPlaceholder(
+  config: AssistantConfig,
+  placeholder: string,
+  replacement: string,
+): AssistantConfig {
+  const clone = JSON.parse(JSON.stringify(config)) as unknown;
+
+  const walk = (obj: unknown): void => {
+    if (obj !== null && typeof obj === "object") {
+      if (Array.isArray(obj)) {
+        for (const item of obj) walk(item);
+      } else {
+        for (const key of Object.keys(obj)) {
+          const value = (obj as Record<string, unknown>)[key];
+          if (value === placeholder) {
+            (obj as Record<string, unknown>)[key] = replacement;
+          } else {
+            walk(value);
+          }
+        }
+      }
+    }
+  };
+
+  walk(clone);
+  const validated = assistantConfigSchema.parse(clone);
+
+  if (JSON.stringify(validated).includes(placeholder)) {
+    throw new Error(
+      `Placeholder "${placeholder}" is still present after replacement.`,
+    );
+  }
+
+  return validated;
+}
+
+/** Finds or creates the org-level hangup tool and returns its id. */
+async function resolveHangupToolId(): Promise<string> {
+  const tools = telnyx.ai.tools.list({
+    "filter[name]": "telnyxview-hangup",
+    "filter[type]": "hangup",
+  });
+  for await (const tool of tools) {
+    if (tool.display_name === "telnyxview-hangup") {
+      return tool.id;
+    }
+  }
+  const created = await telnyx.ai.tools.create({
+    display_name: "telnyxview-hangup",
+    type: "hangup",
+  });
+  return created.id;
 }
 
 /** Creates the assistant on first push and updates it on every push after. */
@@ -130,7 +189,13 @@ async function main(): Promise<void> {
   // Resolve the phone number before any write, so a missing or unknown
   // PHONE_NUMBER fails fast instead of after the live assistant was changed.
   const phoneNumberId = await findPhoneNumberId(requirePhoneNumber());
-  const assistant = await upsertAssistant(config);
+  const hangupToolId = await resolveHangupToolId();
+  const resolvedConfig = replaceHangupPlaceholder(
+    config,
+    "HANGUP_TOOL_ID",
+    hangupToolId,
+  );
+  const assistant = await upsertAssistant(resolvedConfig);
   const texmlAppId = requireTexmlAppId(assistant);
   const updated = await bindNumberToTexmlApp(phoneNumberId, texmlAppId);
 

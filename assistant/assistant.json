@@ -5,6 +5,10 @@
   "instructions": "You are the friendly phone reservations assistant for the Telnyxview Hotel Sydney. Keep every answer to one or two short sentences, because this is a voice call. Never invent room availability or prices: if you cannot check something, say so. If the caller wants to make, change, or look up a booking, tell them booking tools are coming soon. Hotel policy: check-in is from 3 pm and check-out is by 11 am. For any other hotel detail that is not in these instructions (for example parking, breakfast, pets or the address), do not guess: say you will note the question for the front desk.",
   "dynamic_variables_webhook_url": "https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/webhook/dynamic-vars",
   "dynamic_variables_webhook_timeout_ms": 8000,
+  "dynamic_variables": {
+    "booking_enabled": "unknown",
+    "guest_status": "unknown"
+  },
   "voice_settings": {
     "voice": "Telnyx.Ultra.f786b574-daa5-4673-aa0c-cbe3e8534c02",
     "voice_speed": 0.9
@@ -29,15 +33,150 @@
         "id": "intent",
         "instructions_mode": "append",
         "instructions": "Find out what the caller needs (a new booking, an existing booking, or a question about the hotel) and help briefly. The caller has already been greeted, so do not greet again; respond directly to what they said."
+      },
+      {
+        "type": "speak",
+        "id": "booking_paused",
+        "message": "New bookings are paused right now, so I can't book a room on this call. Please call us back later. Goodbye."
+      },
+      {
+        "type": "prompt",
+        "id": "in_house",
+        "instructions_mode": "append",
+        "instructions": "the caller is a guest staying with us; help with short questions; for any request (towels, late checkout, repairs) say you will pass it to the front desk; do not make bookings here."
+      },
+      {
+        "type": "speak",
+        "id": "wrap_up",
+        "message": "We've been talking for a while, so I'll wrap up here to keep the line free. Please call back any time. Goodbye."
+      },
+      {
+        "type": "tool",
+        "id": "hangup",
+        "shared_tool_id": "HANGUP_TOOL_ID"
       }
     ],
     "edges": [
+      {
+        "id": "greeting-to-in-house",
+        "start_node_id": "greeting",
+        "target": {
+          "type": "node",
+          "node_id": "in_house"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": "==",
+            "left": {
+              "type": "variable",
+              "name": "guest_status"
+            },
+            "right": {
+              "type": "string_literal",
+              "value": "in_house"
+            }
+          }
+        }
+      },
+      {
+        "id": "greeting-to-booking-paused",
+        "start_node_id": "greeting",
+        "target": {
+          "type": "node",
+          "node_id": "booking_paused"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": "==",
+            "left": {
+              "type": "variable",
+              "name": "booking_enabled"
+            },
+            "right": {
+              "type": "string_literal",
+              "value": "false"
+            }
+          }
+        }
+      },
       {
         "id": "greeting-to-intent",
         "start_node_id": "greeting",
         "target": {
           "type": "node",
           "node_id": "intent"
+        },
+        "condition": {
+          "type": "default"
+        }
+      },
+      {
+        "id": "booking-paused-to-hangup",
+        "start_node_id": "booking_paused",
+        "target": {
+          "type": "node",
+          "node_id": "hangup"
+        },
+        "condition": {
+          "type": "default"
+        }
+      },
+      {
+        "id": "intent-to-wrap-up",
+        "start_node_id": "intent",
+        "target": {
+          "type": "node",
+          "node_id": "wrap_up"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": ">=",
+            "left": {
+              "type": "variable",
+              "name": "telnyx_conversation_duration_secs"
+            },
+            "right": {
+              "type": "number_literal",
+              "value": 300
+            }
+          }
+        }
+      },
+      {
+        "id": "in-house-to-wrap-up",
+        "start_node_id": "in_house",
+        "target": {
+          "type": "node",
+          "node_id": "wrap_up"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": ">=",
+            "left": {
+              "type": "variable",
+              "name": "telnyx_conversation_duration_secs"
+            },
+            "right": {
+              "type": "number_literal",
+              "value": 300
+            }
+          }
+        }
+      },
+      {
+        "id": "wrap-up-to-hangup",
+        "start_node_id": "wrap_up",
+        "target": {
+          "type": "node",
+          "node_id": "hangup"
         },
         "condition": {
           "type": "default"
