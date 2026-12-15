@@ -114,7 +114,7 @@ telnyx-edge storage kv key put c52f272d-e4bd-47bf-aaec-d5434167fef7 v1/flags/boo
 
 ## 7. State
 
-- **Actor** `HotelInventory` (`v1.hotel.sydney`): inventory counters, bookings and a per-conversation idempotency index. `book()` is the only mutating method; counters, booking record and idempotency key land in a single `put`, so they are atomic.
+- **Actor** `HotelInventory` (`v1.hotel.sydney`): inventory counters, bookings and a per-conversation idempotency index. The only methods that change data are `book()` and the nightly `alarm()`, which only deletes past data — night counters before today (Sydney), bookings more than RETENTION_DAYS (7) past checkout and their conversation index entries — and never touches today or a future night; counters, booking record and idempotency key land in a single `put`, so they are atomic.
 - **KV**: exactly two key kinds — `v1/flags/booking_enabled` (human-set, code reads only) and `v1/guest/<hmac>` (written once after a successful `book()`, expires checkout + 1 day).
 - Edge handlers hold no state; they read from the Actor and KV.
 
@@ -122,7 +122,7 @@ telnyx-edge storage kv key put c52f272d-e4bd-47bf-aaec-d5434167fef7 v1/flags/boo
 
 Every hop logs one JSON line with exactly 11 fields: `ts`, `level`, `event`, `conversation_id`, `caller_masked`, `node`, `outcome`, `latency_ms`, `error`, `booking_enabled`, `guest_status`; the last two are set only on `webhook.dynamic_vars` lines and are null elsewhere.
 
-Event names: `webhook.dynamic_vars`, `mcp.request`, `mcp.tool`, `actor.book`, `kv.read`, `kv.write`, `app.unhandled`. `latency_ms` is present on every line. `conversation_id` stitches webhook → MCP → Actor together.
+Event names: `webhook.dynamic_vars`, `mcp.request`, `mcp.tool`, `actor.book`, `actor.alarm`, `kv.read`, `kv.write`, `app.unhandled`. `latency_ms` is present on every line. `conversation_id` stitches webhook → MCP → Actor together.
 
 - `GET /health` — liveness, 200 `ok`, no I/O.
 - `GET /health/deep` — readiness, probes KV and Actor in parallel under 2000 ms each; 200 `{"kv":"ok","actor":"ok"}` or 503.
@@ -184,6 +184,7 @@ Deploy:
 - All inputs are zod-validated.
 - Phone numbers are masked in logs; guest names never appear in logs; callers are indexed by HMAC-SHA256 of the normalized phone.
 - The caller's phone number is not identity — `get_booking` requires both reference and surname.
+- Bookings are deleted 7 days after checkout by a nightly actor alarm (ADR-0008).
 
 ## 13. Limits
 
