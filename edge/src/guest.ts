@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { guestKey } from "./keys";
+import { log } from "./log";
 
 /** Fewest digits any real E.164 number has; shorter input cannot be a phone. */
 const MIN_PHONE_DIGITS = 8;
@@ -9,6 +11,9 @@ const guestRecordSchema = z.object({
   check_in: z.iso.date(),
   check_out: z.iso.date(),
 });
+
+/** A guest KV record: one booking index for one phone, written once by the recorder. */
+export type GuestRecord = z.infer<typeof guestRecordSchema>;
 
 /** Reduce a phone number to E.164 digits without "+" (docs/contracts.md); null when unusable. */
 export function normalizePhone(raw: string | null): string | null {
@@ -84,4 +89,108 @@ export function todayInSydney(now: Date): string {
     return part.value;
   };
   return `${take("year")}-${take("month")}-${take("day")}`;
+}
+
+/** ms per day; expiry comes from calendar dates against the injected clock. */
+const MS_PER_DAY = 86_400_000;
+
+/** KV expirationTtl floor: a record must never arrive already expired. */
+const MIN_TTL_SECONDS = 60;
+
+/**
+ * Seconds a guest record stays: until check-out plus one day, never under the
+ * KV floor (docs/contracts.md, KV).
+ */
+function guestTtlSeconds(checkOut: string, now: Date): number {
+  const expiryMs = Date.parse(`${checkOut}T00:00:00Z`) + MS_PER_DAY;
+  return Math.max(
+    Math.ceil((expiryMs - now.getTime()) / 1000),
+    MIN_TTL_SECONDS,
+  );
+}
+
+/** KV write surface the recorder needs; the deployed app binds env.HOTEL_KV's put. */
+export interface GuestKvWriter {
+  put(
+    key: string,
+    value: string,
+    options: { expirationTtl: number },
+  ): Promise<unknown>;
+}
+
+/** Everything makeGuestRecorder needs, injected so tests stay deterministic. */
+export interface GuestRecorderDeps {
+  kv: GuestKvWriter;
+  /** Reader for the GUEST_HMAC_KEY secret; undefined means "not found". */
+  getHmacKey: () => string | undefined;
+  /** Clock source the TTL is computed from. */
+  now: () => Date;
+}
+
+/**
+ * Create rememberGuest(callerPhone, booking): the single writer of the guest
+ * KV index (AGENTS B2). It never throws (AGENTS D1): a bad phone, a missing
+ * HMAC key, an unusable record or a KV failure logs kv_error without the
+ * phone or a name, and the caller continues as if nothing was stored.
+ */
+export function makeGuestRecorder(
+  deps: GuestRecorderDeps,
+): (callerPhone: string | null, booking: GuestRecord) => Promise<void> {
+  return async (callerPhone, booking) => {
+    const startedAt = Date.now();
+    const phone = normalizePhone(callerPhone);
+    if (phone === null) {
+      log("kv.write", {
+        level: "error",
+        node: "guest",
+        outcome: "kv_error",
+        error: "invalid caller phone",
+        latency_ms: Date.now() - startedAt,
+      });
+      return;
+    }
+    const hmacKey = deps.getHmacKey();
+    if (hmacKey === undefined) {
+      log("kv.write", {
+        level: "error",
+        node: "guest",
+        outcome: "kv_error",
+        error: "missing hmac key",
+        latency_ms: Date.now() - startedAt,
+      });
+      return;
+    }
+    const parsed = guestRecordSchema.safeParse(booking);
+    if (!parsed.success) {
+      log("kv.write", {
+        level: "error",
+        node: "guest",
+        outcome: "kv_error",
+        error: "invalid guest record",
+        latency_ms: Date.now() - startedAt,
+      });
+      return;
+    }
+    try {
+      const recordKey = guestKey(await guestHmac(phone, hmacKey));
+      await deps.kv.put(recordKey, JSON.stringify(parsed.data), {
+        expirationTtl: guestTtlSeconds(parsed.data.check_out, deps.now()),
+      });
+      log("kv.write", {
+        level: "info",
+        node: "guest",
+        outcome: "ok",
+        latency_ms: Date.now() - startedAt,
+      });
+    } catch (err) {
+      // Neither the phone, the HMAC nor the record reaches a log line (AGENTS A6).
+      log("kv.write", {
+        level: "error",
+        node: "guest",
+        outcome: "kv_error",
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
+        latency_ms: Date.now() - startedAt,
+      });
+    }
+  };
 }
