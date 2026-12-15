@@ -1,0 +1,89 @@
+{
+  "timestamp": "2026-12-15T08:05:22.497Z",
+  "url": "https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/mcp",
+  "room_type": "HARBOUR_SUITE",
+  "check_in": "2027-01-12",
+  "check_out": "2027-01-13",
+  "surname": "Racetest",
+  "caller": "61491570156",
+  "n": 10,
+  "succeeded": 2,
+  "sold_out": 8,
+  "errored": 0,
+  "booking_refs": [
+    "TV-Y5OL",
+    "TV-MFEI"
+  ],
+  "requests": [
+    {
+      "conversation_id": "race-book-1797321922497-0",
+      "outcome": "succeeded",
+      "status": "confirmed",
+      "booking_ref": "TV-Y5OL",
+      "error": null
+    },
+    {
+      "conversation_id": "race-book-1797321922497-1",
+      "outcome": "sold_out",
+      "status": "unavailable",
+      "booking_ref": null,
+      "error": null
+    },
+    {
+      "conversation_id": "race-book-1797321922497-2",
+      "outcome": "sold_out",
+      "status": "unavailable",
+      "booking_ref": null,
+      "error": null
+    },
+    {
+      "conversation_id": "race-book-1797321922497-3",
+      "outcome": "succeeded",
+      "status": "confirmed",
+      "booking_ref": "TV-MFEI",
+      "error": null
+    },
+    {
+      "conversation_id": "race-book-1797321922497-4",
+      "outcome": "sold_out",
+      "status": "unavailable",
+      "booking_ref": null,
+      "error": null
+    },
+    {
+      "conversation_id": "race-book-1797321922497-5",
+      "outcome": "sold_out",
+      "status": "unavailable",
+      "booking_ref": null,
+      "error": null
+    },
+    {
+      "conversation_id": "race-book-1797321922497-6",
+      "outcome": "sold_out",
+      "status": "unavailable",
+      "booking_ref": null,
+      "error": null
+    },
+    {
+      "conversation_id": "race-book-1797321922497-7",
+      "outcome": "sold_out",
+      "status": "unavailable",
+      "booking_ref": null,
+      "error": null
+    },
+    {
+      "conversation_id": "race-book-1797321922497-8",
+      "outcome": "sold_out",
+      "status": "unavailable",
+      "booking_ref": null,
+      "error": null
+    },
+    {
+      "conversation_id": "race-book-1797321922497-9",
+      "outcome": "sold_out",
+      "status": "unavailable",
+      "booking_ref": null,
+      "error": null
+    }
+  ]
+}

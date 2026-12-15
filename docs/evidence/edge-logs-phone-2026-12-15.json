@@ -1,0 +1,998 @@
+{
+  "meta": {
+    "has_more": false,
+    "partial": false
+  },
+  "data": [
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:51:16.863Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:51:16.750Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":13,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:51:17.127Z",
+      "level": "error",
+      "message": "{\"ts\":\"2026-12-15T08:51:17.017Z\",\"level\":\"error\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"kv_error\",\"latency_ms\":281,\"error\":\"Error: env KV get(\\\"v1/flags/booking_enabled\\\") failed: HTTP 503: {\\\"errors\\\":[{\\\"code\\\":\\\"10007\\\",\\\"detail\\\":\\\"An unexpected error\",\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:52:17.236Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:52:17.125Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":13,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:52:18.383Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:52:18.272Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"ok\",\"latency_ms\":1160,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:53:18.487Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:53:18.375Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":14,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:53:19.413Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:53:19.301Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"ok\",\"latency_ms\":940,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:54:19.496Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:54:19.383Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":12,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:54:20.656Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:54:20.544Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"ok\",\"latency_ms\":1173,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:55:20.833Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:55:20.719Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":12,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:55:22.464Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:55:22.350Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"ok\",\"latency_ms\":1644,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:56:22.633Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:56:22.518Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":12,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:56:22.896Z",
+      "level": "error",
+      "message": "{\"ts\":\"2026-12-15T08:56:22.782Z\",\"level\":\"error\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"kv_error\",\"latency_ms\":277,\"error\":\"Error: env KV get(\\\"v1/flags/booking_enabled\\\") failed: HTTP 503: {\\\"errors\\\":[{\\\"code\\\":\\\"10007\\\",\\\"detail\\\":\\\"An unexpected error\",\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:57:23.102Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:57:22.986Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":12,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:57:25.081Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:57:24.966Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"ok\",\"latency_ms\":1993,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:58:25.176Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:58:25.060Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":16,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:58:27.161Z",
+      "level": "error",
+      "message": "{\"ts\":\"2026-12-15T08:58:27.044Z\",\"level\":\"error\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"kv_error\",\"latency_ms\":2000,\"error\":\"TimeoutError: health.kv timed out after 2000ms\",\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:59:27.411Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T08:59:27.294Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":12,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T08:59:27.68Z",
+      "level": "error",
+      "message": "{\"ts\":\"2026-12-15T08:59:27.562Z\",\"level\":\"error\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"kv_error\",\"latency_ms\":281,\"error\":\"Error: env KV get(\\\"v1/flags/booking_enabled\\\") failed: HTTP 503: {\\\"errors\\\":[{\\\"code\\\":\\\"10007\\\",\\\"detail\\\":\\\"An unexpected error\",\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:00:27.836Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:00:27.718Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":11,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:00:29.109Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:00:28.991Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"ok\",\"latency_ms\":1285,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:00:43.409Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:00:43.290Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":8,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:00:43.678Z",
+      "level": "error",
+      "message": "{\"ts\":\"2026-12-15T09:00:43.559Z\",\"level\":\"error\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"kv_error\",\"latency_ms\":278,\"error\":\"Error: env KV get(\\\"v1/flags/booking_enabled\\\") failed: HTTP 503: {\\\"errors\\\":[{\\\"code\\\":\\\"10007\\\",\\\"detail\\\":\\\"An unexpected error\",\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:01:29.22Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:01:29.101Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":10,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:01:29.497Z",
+      "level": "error",
+      "message": "{\"ts\":\"2026-12-15T09:01:29.377Z\",\"level\":\"error\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"kv_error\",\"latency_ms\":288,\"error\":\"Error: env KV get(\\\"v1/flags/booking_enabled\\\") failed: HTTP 503: {\\\"errors\\\":[{\\\"code\\\":\\\"10007\\\",\\\"detail\\\":\\\"An unexpected error\",\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:02:29.676Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:02:29.555Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":12,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:02:29.944Z",
+      "level": "error",
+      "message": "{\"ts\":\"2026-12-15T09:02:29.824Z\",\"level\":\"error\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"kv_error\",\"latency_ms\":281,\"error\":\"Error: env KV get(\\\"v1/flags/booking_enabled\\\") failed: HTTP 503: {\\\"errors\\\":[{\\\"code\\\":\\\"10007\\\",\\\"detail\\\":\\\"An unexpected error\",\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:03:29.563Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:03:29.442Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":9,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:03:30.699Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:03:30.578Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"ok\",\"latency_ms\":1146,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:04:52.183Z",
+      "level": "error",
+      "message": "{\"ts\":\"2026-12-15T09:04:52.151Z\",\"level\":\"error\",\"event\":\"kv.read\",\"conversation_id\":\"0ddae197-e4f9-474c-ae88-4dda0a9c5ff8\",\"caller_masked\":\"***723\",\"node\":\"flag\",\"outcome\":\"kv_error\",\"latency_ms\":2502,\"error\":\"TimeoutError: kv.flag timed out after 2500ms\",\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:04:52.187Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:04:52.152Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"0ddae197-e4f9-474c-ae88-4dda0a9c5ff8\",\"caller_masked\":\"***723\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":2504,\"error\":null,\"booking_enabled\":\"unknown\",\"guest_status\":\"unknown\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:04:54.563Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:04:54.455Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":38,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:04:54.932Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:04:54.824Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":3,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:04:56.039Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:04:55.932Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":7,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:07:43.774Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:07:43.745Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"cf59a7c9-06d1-4b0e-85ed-12c146859f7c\",\"caller_masked\":\"***723\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":928,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:07:43.78Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:07:43.746Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"cf59a7c9-06d1-4b0e-85ed-12c146859f7c\",\"caller_masked\":\"***723\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":930,\"error\":null,\"booking_enabled\":\"false\",\"guest_status\":\"unknown\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:07:44.025Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:07:43.900Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":5,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:07:44.038Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:07:43.914Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":3,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:07:44.064Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:07:43.939Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:08:12.656Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:08:12.531Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"cf59a7c9-06d1-4b0e-85ed-12c146859f7c\",\"caller_masked\":null,\"node\":\"check_availability\",\"outcome\":\"available\",\"latency_ms\":33,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:08:12.657Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:08:12.532Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"cf59a7c9-06d1-4b0e-85ed-12c146859f7c\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":39,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:08:48.449Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:08:48.339Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":3,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:08:48.824Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:08:48.713Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:08:49.885Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:08:49.775Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":3,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:09:05.26Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:09:05.150Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"cf59a7c9-06d1-4b0e-85ed-12c146859f7c\",\"caller_masked\":null,\"node\":\"get_booking\",\"outcome\":\"found\",\"latency_ms\":839,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:09:05.262Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:09:05.152Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"cf59a7c9-06d1-4b0e-85ed-12c146859f7c\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":845,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:09:17.673Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:09:17.547Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:09:17.684Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:09:17.558Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:09:17.705Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:09:17.580Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:00.944Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:00.920Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"7ba479a2-59c7-4d13-9cbf-4268a580d8f0\",\"caller_masked\":\"***723\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":946,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:00.946Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:00.921Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"7ba479a2-59c7-4d13-9cbf-4268a580d8f0\",\"caller_masked\":\"***723\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":949,\"error\":null,\"booking_enabled\":\"true\",\"guest_status\":\"unknown\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:02.311Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:02.198Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:02.685Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:02.573Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:03.787Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:03.674Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:21.448Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:21.335Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:21.806Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:21.693Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:22.908Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:22.795Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:39.016Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:38.903Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"7ba479a2-59c7-4d13-9cbf-4268a580d8f0\",\"caller_masked\":null,\"node\":\"check_availability\",\"outcome\":\"available\",\"latency_ms\":828,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:12:39.017Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:38.904Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"7ba479a2-59c7-4d13-9cbf-4268a580d8f0\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":835,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:07.212Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:07.083Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:07.223Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:07.094Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:07.247Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:07.118Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:28.236Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:28.106Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"7ba479a2-59c7-4d13-9cbf-4268a580d8f0\",\"caller_masked\":\"***723\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":2148,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:28.261Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:28.131Z\",\"level\":\"info\",\"event\":\"kv.write\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"guest\",\"outcome\":\"skipped_no_phone\",\"latency_ms\":0,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:28.262Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:28.131Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"7ba479a2-59c7-4d13-9cbf-4268a580d8f0\",\"caller_masked\":null,\"node\":\"book_room\",\"outcome\":\"confirmed\",\"latency_ms\":2173,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:28.262Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:28.132Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"7ba479a2-59c7-4d13-9cbf-4268a580d8f0\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2176,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:42.533Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:42.419Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:42.904Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:42.791Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:13:43.97Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:43.857Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:20:30.235Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:20:29.992Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"16e25ac9-6156-4127-b65a-43f8826cc656\",\"caller_masked\":\"***723\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":1434,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:20:30.237Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:20:29.993Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"16e25ac9-6156-4127-b65a-43f8826cc656\",\"caller_masked\":\"***723\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":1436,\"error\":null,\"booking_enabled\":\"false\",\"guest_status\":\"unknown\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:20:30.629Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:20:30.492Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:20:30.646Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:20:30.510Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:20:30.675Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:20:30.539Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:20:46.997Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:20:46.861Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"16e25ac9-6156-4127-b65a-43f8826cc656\",\"caller_masked\":null,\"node\":\"check_availability\",\"outcome\":\"available\",\"latency_ms\":17,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:20:46.999Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:20:46.862Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"16e25ac9-6156-4127-b65a-43f8826cc656\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":19,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:21:19.994Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:21:19.876Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"16e25ac9-6156-4127-b65a-43f8826cc656\",\"caller_masked\":\"***723\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":2193,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:21:19.995Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:21:19.876Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"16e25ac9-6156-4127-b65a-43f8826cc656\",\"caller_masked\":null,\"node\":\"book_room\",\"outcome\":\"paused\",\"latency_ms\":2193,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:21:19.995Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:21:19.877Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"16e25ac9-6156-4127-b65a-43f8826cc656\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2196,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:33:13.366Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:33:13.367Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":\"***567\",\"node\":\"guest\",\"outcome\":\"ok\",\"latency_ms\":854,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:33:13.374Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:33:13.370Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":\"***567\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":858,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:33:13.375Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:33:13.371Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":\"***567\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":860,\"error\":null,\"booking_enabled\":\"true\",\"guest_status\":\"new\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:33:13.605Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:33:13.458Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:33:13.616Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:33:13.469Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:33:13.638Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:33:13.490Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:33:29.509Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:33:29.362Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":null,\"node\":\"check_availability\",\"outcome\":\"available\",\"latency_ms\":16,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:33:29.511Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:33:29.363Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":19,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:34:31.979Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:34:31.979Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"a67833cb-b7ea-4381-b841-0f392d4f1d69\",\"caller_masked\":\"***723\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":828,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:34:31.979Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:34:31.981Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"a67833cb-b7ea-4381-b841-0f392d4f1d69\",\"caller_masked\":\"***723\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":832,\"error\":null,\"booking_enabled\":\"true\",\"guest_status\":\"unknown\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:34:33.078Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:34:32.950Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:34:33.438Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:34:33.311Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:34:34.538Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:34:34.410Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:34:50.055Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:34:49.927Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"a67833cb-b7ea-4381-b841-0f392d4f1d69\",\"caller_masked\":null,\"node\":\"check_availability\",\"outcome\":\"available\",\"latency_ms\":829,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:34:50.056Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:34:49.928Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"a67833cb-b7ea-4381-b841-0f392d4f1d69\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":833,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:18.783Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:18.655Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"a67833cb-b7ea-4381-b841-0f392d4f1d69\",\"caller_masked\":\"***723\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":1007,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:18.835Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:18.707Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":\"***567\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":928,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:19.213Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:19.085Z\",\"level\":\"info\",\"event\":\"kv.write\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"guest\",\"outcome\":\"skipped_no_phone\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:19.213Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:19.085Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"a67833cb-b7ea-4381-b841-0f392d4f1d69\",\"caller_masked\":null,\"node\":\"book_room\",\"outcome\":\"confirmed\",\"latency_ms\":1437,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:19.214Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:19.086Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"a67833cb-b7ea-4381-b841-0f392d4f1d69\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1440,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:19.628Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:19.499Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":null,\"node\":\"book_room\",\"outcome\":\"unavailable\",\"latency_ms\":1720,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:19.628Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:19.500Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1723,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:26.214Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:26.085Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:26.248Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:26.120Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:26.575Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:26.447Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:26.607Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:26.479Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:27.668Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:27.540Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:35:27.677Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:27.549Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:36:33.596Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:36:33.599Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":\"***567\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":826,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:36:33.616Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:36:33.620Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":\"***567\",\"node\":\"guest\",\"outcome\":\"ok\",\"latency_ms\":846,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:36:33.617Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:36:33.621Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":\"***567\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":850,\"error\":null,\"booking_enabled\":\"true\",\"guest_status\":\"new\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:36:33.857Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:36:33.707Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:36:33.87Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:36:33.720Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":3,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:36:33.892Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:36:33.742Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:36:49.335Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:36:49.185Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":null,\"node\":\"check_availability\",\"outcome\":\"available\",\"latency_ms\":17,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:36:49.337Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:36:49.185Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":18,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:37:04.436Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:37:04.307Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:37:04.795Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:37:04.666Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:37:05.857Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:37:05.727Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:37:25.113Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:37:24.984Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":\"***567\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":1792,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:37:27.489Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:37:27.359Z\",\"level\":\"info\",\"event\":\"kv.write\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"guest\",\"outcome\":\"ok\",\"latency_ms\":1538,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:37:27.49Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:37:27.360Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":null,\"node\":\"book_room\",\"outcome\":\"confirmed\",\"latency_ms\":4168,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:37:27.49Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:37:27.360Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":4169,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:38:28.83Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:38:28.836Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"ac157096-b5b7-4861-aae0-95e3354a4e80\",\"caller_masked\":\"***567\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":1086,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:38:28.891Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:38:28.897Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"ac157096-b5b7-4861-aae0-95e3354a4e80\",\"caller_masked\":\"***567\",\"node\":\"guest\",\"outcome\":\"ok\",\"latency_ms\":1146,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:38:28.891Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:38:28.897Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"ac157096-b5b7-4861-aae0-95e3354a4e80\",\"caller_masked\":\"***567\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":1151,\"error\":null,\"booking_enabled\":\"true\",\"guest_status\":\"booked\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:38:30.028Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:38:29.897Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:38:30.4Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:38:30.269Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:38:31.461Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:38:31.330Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:11.558Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:11.566Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":\"***567\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":872,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:11.611Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:11.620Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":\"***567\",\"node\":\"guest\",\"outcome\":\"ok\",\"latency_ms\":925,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:11.613Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:11.621Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":\"***567\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":928,\"error\":null,\"booking_enabled\":\"true\",\"guest_status\":\"booked\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:11.844Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:11.690Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:11.855Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:11.702Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:11.878Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:11.724Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:25.931Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:25.778Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":null,\"node\":\"check_availability\",\"outcome\":\"available\",\"latency_ms\":19,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:25.932Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:25.778Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":20,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:45.712Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:45.557Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":\"***567\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":1191,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:47.046Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:46.892Z\",\"level\":\"info\",\"event\":\"kv.write\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"guest\",\"outcome\":\"ok\",\"latency_ms\":1313,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:47.047Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:46.893Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":null,\"node\":\"book_room\",\"outcome\":\"confirmed\",\"latency_ms\":2527,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:40:47.047Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:46.893Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2529,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:01.233Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:01.243Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":\"***567\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":936,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:01.273Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:01.283Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":\"***567\",\"node\":\"guest\",\"outcome\":\"ok\",\"latency_ms\":975,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:01.274Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:01.284Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":\"***567\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":977,\"error\":null,\"booking_enabled\":\"true\",\"guest_status\":\"in_house\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:02.541Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:02.408Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:02.913Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:02.780Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:03.975Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:03.843Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:43.833Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:43.676Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:43.843Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:43.687Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:43.863Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:43.707Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:56.697Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:56.541Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":null,\"node\":\"get_booking\",\"outcome\":\"not_found\",\"latency_ms\":17,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:42:56.699Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:56.542Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":20,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:43:06.418Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:43:06.262Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:43:06.43Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:43:06.274Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:43:06.452Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:43:06.295Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:43:06.558Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:43:06.402Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":null,\"node\":\"get_booking\",\"outcome\":\"not_found\",\"latency_ms\":13,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:43:06.559Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:43:06.402Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":15,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:43:15.721Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:43:15.565Z\",\"level\":\"info\",\"event\":\"mcp.tool\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":null,\"node\":\"get_booking\",\"outcome\":\"found\",\"latency_ms\":15,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:43:15.722Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:43:15.566Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":17,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:44:10.913Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:44:10.639Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"ad346914-9c71-4925-a6e7-a0cbd4e8be35\",\"caller_masked\":\"***567\",\"node\":\"flag\",\"outcome\":\"ok\",\"latency_ms\":786,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:44:10.916Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:44:10.641Z\",\"level\":\"info\",\"event\":\"kv.read\",\"conversation_id\":\"ad346914-9c71-4925-a6e7-a0cbd4e8be35\",\"caller_masked\":\"***567\",\"node\":\"guest\",\"outcome\":\"ok\",\"latency_ms\":788,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:44:10.916Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:44:10.642Z\",\"level\":\"info\",\"event\":\"webhook.dynamic_vars\",\"conversation_id\":\"ad346914-9c71-4925-a6e7-a0cbd4e8be35\",\"caller_masked\":\"***567\",\"node\":\"dynamic_vars\",\"outcome\":\"ok\",\"latency_ms\":790,\"error\":null,\"booking_enabled\":\"true\",\"guest_status\":\"in_house\"}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:44:12.037Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:44:11.902Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:44:12.396Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:44:12.261Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":1,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:44:13.456Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:44:13.322Z\",\"level\":\"info\",\"event\":\"mcp.request\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"mcp\",\"outcome\":\"ok\",\"latency_ms\":2,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:50:19.401Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:50:19.238Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"actor\",\"outcome\":\"ok\",\"latency_ms\":13,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_func_runtime_log",
+      "timestamp": "2026-12-15T09:50:20.328Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:50:20.166Z\",\"level\":\"info\",\"event\":\"health.deep\",\"conversation_id\":null,\"caller_masked\":null,\"node\":\"kv\",\"outcome\":\"ok\",\"latency_ms\":941,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    }
+  ]
+}

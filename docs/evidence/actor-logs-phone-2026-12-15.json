@@ -1,0 +1,414 @@
+{
+  "meta": {
+    "has_more": false,
+    "partial": false
+  },
+  "data": [
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T08:51:16.857Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T08:52:17.233Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 0,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T08:53:18.483Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 0,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T08:54:19.493Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T08:55:20.83Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T08:56:22.631Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 0,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T08:57:23.099Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T08:58:25.173Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T08:59:27.408Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:00:27.833Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:00:43.406Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:01:29.217Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 0,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:02:29.672Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:03:29.561Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 1,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:08:12.651Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:08:12.526Z\",\"level\":\"info\",\"event\":\"actor.availability\",\"conversation_id\":\"cf59a7c9-06d1-4b0e-85ed-12c146859f7c\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":17,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:08:12.652Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "availability",
+      "outcome": "ok",
+      "duration_ms": 19,
+      "request_size_bytes": 135,
+      "response_size_bytes": 267
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:09:05.043Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:09:04.918Z\",\"level\":\"info\",\"event\":\"actor.get_booking\",\"conversation_id\":\"cf59a7c9-06d1-4b0e-85ed-12c146859f7c\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:09:05.045Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "getBooking",
+      "outcome": "ok",
+      "duration_ms": 5,
+      "request_size_bytes": 119,
+      "response_size_bytes": 141
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:12:38.801Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:12:38.672Z\",\"level\":\"info\",\"event\":\"actor.availability\",\"conversation_id\":\"7ba479a2-59c7-4d13-9cbf-4268a580d8f0\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:12:38.802Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "availability",
+      "outcome": "ok",
+      "duration_ms": 5,
+      "request_size_bytes": 147,
+      "response_size_bytes": 113
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:13:28.256Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:13:28.127Z\",\"level\":\"info\",\"event\":\"actor.book\",\"conversation_id\":\"7ba479a2-59c7-4d13-9cbf-4268a580d8f0\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":11,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:13:28.257Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "book",
+      "outcome": "ok",
+      "duration_ms": 13,
+      "request_size_bytes": 174,
+      "response_size_bytes": 55
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:20:46.993Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:20:46.857Z\",\"level\":\"info\",\"event\":\"actor.availability\",\"conversation_id\":\"16e25ac9-6156-4127-b65a-43f8826cc656\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:20:46.994Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "availability",
+      "outcome": "ok",
+      "duration_ms": 5,
+      "request_size_bytes": 147,
+      "response_size_bytes": 113
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:33:29.505Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:33:29.358Z\",\"level\":\"info\",\"event\":\"actor.availability\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":3,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:33:29.506Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "availability",
+      "outcome": "ok",
+      "duration_ms": 5,
+      "request_size_bytes": 144,
+      "response_size_bytes": 110
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:34:49.841Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "availability",
+      "outcome": "ok",
+      "duration_ms": 4,
+      "request_size_bytes": 144,
+      "response_size_bytes": 110
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:34:49.841Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:34:49.692Z\",\"level\":\"info\",\"event\":\"actor.availability\",\"conversation_id\":\"a67833cb-b7ea-4381-b841-0f392d4f1d69\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:35:18.998Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "book",
+      "outcome": "ok",
+      "duration_ms": 12,
+      "request_size_bytes": 168,
+      "response_size_bytes": 55
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:35:18.998Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:18.848Z\",\"level\":\"info\",\"event\":\"actor.book\",\"conversation_id\":\"a67833cb-b7ea-4381-b841-0f392d4f1d69\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":10,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:35:19.413Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:35:19.264Z\",\"level\":\"info\",\"event\":\"actor.book\",\"conversation_id\":\"b13536dc-1a49-4322-83ed-913dfe4ae29a\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:35:19.414Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "book",
+      "outcome": "ok",
+      "duration_ms": 5,
+      "request_size_bytes": 171,
+      "response_size_bytes": 33
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:36:49.331Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:36:49.181Z\",\"level\":\"info\",\"event\":\"actor.availability\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:36:49.332Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "availability",
+      "outcome": "ok",
+      "duration_ms": 5,
+      "request_size_bytes": 147,
+      "response_size_bytes": 113
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:37:25.736Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:37:25.585Z\",\"level\":\"info\",\"event\":\"actor.book\",\"conversation_id\":\"4294b863-346e-43ca-9a8b-9c0deefeabb6\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":11,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:37:25.737Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "book",
+      "outcome": "ok",
+      "duration_ms": 12,
+      "request_size_bytes": 174,
+      "response_size_bytes": 55
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:40:25.927Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:25.774Z\",\"level\":\"info\",\"event\":\"actor.availability\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:40:25.928Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "availability",
+      "outcome": "ok",
+      "duration_ms": 5,
+      "request_size_bytes": 147,
+      "response_size_bytes": 113
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:40:45.729Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:40:45.575Z\",\"level\":\"info\",\"event\":\"actor.book\",\"conversation_id\":\"83b41e19-30d6-445b-ac54-16398b1dcf47\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":10,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:40:45.73Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "book",
+      "outcome": "ok",
+      "duration_ms": 12,
+      "request_size_bytes": 173,
+      "response_size_bytes": 55
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:42:56.693Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:42:56.537Z\",\"level\":\"info\",\"event\":\"actor.get_booking\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"not_found\",\"latency_ms\":3,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:42:56.693Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "getBooking",
+      "outcome": "ok",
+      "duration_ms": 4,
+      "request_size_bytes": 120,
+      "response_size_bytes": 31
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:43:06.554Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:43:06.398Z\",\"level\":\"info\",\"event\":\"actor.get_booking\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"not_found\",\"latency_ms\":3,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:43:06.555Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "getBooking",
+      "outcome": "ok",
+      "duration_ms": 4,
+      "request_size_bytes": 119,
+      "response_size_bytes": 31
+    },
+    {
+      "record_type": "compute_actor_runtime_log",
+      "timestamp": "2026-12-15T09:43:15.716Z",
+      "level": "info",
+      "message": "{\"ts\":\"2026-12-15T09:43:15.560Z\",\"level\":\"info\",\"event\":\"actor.get_booking\",\"conversation_id\":\"d076c0e3-9ba0-42cd-bde4-2cb5427cb303\",\"caller_masked\":null,\"node\":\"hotel\",\"outcome\":\"ok\",\"latency_ms\":4,\"error\":null,\"booking_enabled\":null,\"guest_status\":null}"
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:43:15.718Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "getBooking",
+      "outcome": "ok",
+      "duration_ms": 6,
+      "request_size_bytes": 119,
+      "response_size_bytes": 141
+    },
+    {
+      "record_type": "compute_actor_invocation_log",
+      "timestamp": "2026-12-15T09:50:19.398Z",
+      "instance_id": "v1.hotel.sydney",
+      "method": "ping",
+      "outcome": "ok",
+      "duration_ms": 0,
+      "request_size_bytes": 11,
+      "response_size_bytes": 13
+    }
+  ]
+}
