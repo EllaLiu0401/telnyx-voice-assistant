@@ -10,6 +10,7 @@
     "types": "telnyx-edge types"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@telnyx/edge-runtime": "0.16.2",
     "telnyx": "7.35.0",
     "zod": "^4.6.7"
