@@ -99,6 +99,14 @@
 - `actor-metrics-24h-2026-12-15.json` — `telnyx-edge actors metrics HotelInventory --since 24h --json`: 140 requests, 100% success, p50 3 ms / p95 25 ms / p99 45 ms.
 - `probe-health-2026-12-15.txt` — `BASE_URL=… npx tsx scripts/probe-health.ts`: one probe per minute for 78 minutes (07:44–09:02 UTC); it raised ALERT three times (08:51, 08:59, 09:02 UTC) after two consecutive 503s from the KV check, the same KV incident seen in the edge logs. This is the "know within a minute" path working on a real platform incident.
 
+### Nightly audit alarm (ADR-0008)
+
+Verified live after deploying the M9 alarm, 2026-12-15 23:50 UTC (10:50 Sydney):
+
+- Deployed Edge revision `d030ce18`; the previous revision `19d98405` is the rollback point.
+- After the deploy, `telnyx-edge actors list` still shows `HotelInventory` owned by function `ac31a055` (no ownership transfer), and `GET /health/deep` returned `{"kv":"ok","actor":"ok"}`, which armed the first alarm 2 minutes out.
+- `telnyx-edge actors logs HotelInventory --type runtime` then showed the alarm firing at 2026-12-15T23:54:10Z (10:54 Sydney) with outcome `pruned` (it removed the 2026-12-15 night counter) and `latency_ms` 29 — saved line in `docs/evidence/actor-alarm-2026-12-16.json`.
+
 ### Influence tests (chat, 2026-12-15)
 
 Text channel via the Assistant Chat API, fictional callers, dates inside the 30-day window. Three rounds:
