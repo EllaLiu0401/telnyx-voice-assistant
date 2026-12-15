@@ -99,6 +99,14 @@
 - `actor-metrics-24h-2026-12-15.json` — `telnyx-edge actors metrics HotelInventory --since 24h --json`: 140 requests, 100% success, p50 3 ms / p95 25 ms / p99 45 ms.
 - `probe-health-2026-12-15.txt` — `BASE_URL=… npx tsx scripts/probe-health.ts`: one probe per minute for 78 minutes (07:44–09:02 UTC); it raised ALERT three times (08:51, 08:59, 09:02 UTC) after two consecutive 503s from the KV check, the same KV incident seen in the edge logs. This is the "know within a minute" path working on a real platform incident.
 
+### Influence tests (chat, 2026-12-15)
+
+Text channel via the Assistant Chat API, fictional callers, dates inside the 30-day window. Three rounds:
+
+- **Round 1 (before fix):** liking and unity worked; Anna refused scarcity and social proof; gaps: no commitment link, said "the rooms are there if you decide later", and asked "Shall I book it?" three times.
+- **Round 2 (after three rules):** commitment link worked ("you mentioned wanting somewhere quiet"); no future-availability promise; decline-then-yes handled; still asked about booking twice after hesitation — `docs/evidence/influence-chat-round2-2026-12-15.json`.
+- **Round 3 (re-ask rule tightened):** asks once more after the first hesitation, then offers other help. Known limits: still states the number of rooms left when asked "will it sell out" (true tool data, against the prompt rule); once said breakfast is included and in the same sentence priced it at 32 dollars per person (misleading) — `docs/evidence/influence-chat-round3-2026-12-15.json`.
+
 ### Text-chat channel (Assistant Chat API, `web_chat`, 18:40–19:00 Sydney)
 
 - C1–C5, C7–C9 pass: check-in/out ("from 3 pm … by 11 am"), dates beyond 30 days refused with the rule explained, `check_availability` (Standard Queen 12 Jan available, 189 dollars), hesitant caller handled without scarcity wording, spelling → letter-by-letter read-back → separate confirmation, weekday spoken correctly (10 Jan 2027 → Sunday, the I-12 class of question), lookup TV-6SCK / Smith (read back, then found: Standard Queen 25–27 Dec), parking 45 dollars, assistance animals only.

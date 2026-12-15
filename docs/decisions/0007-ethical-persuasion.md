@@ -23,7 +23,9 @@ C. Anna uses four, only when the caller hesitates: liking (reflect the caller's 
 - True scarcity is already handled by the tool result ("no longer available"), not by sales talk.
 - Text-chat test C4 exercised the path: caller "a bit more than I wanted to spend" → Anna acknowledged, offered other room types and breakfast facts, no scarcity wording (docs/test-report.md section 4).
 
-## Consequences
+## Consequences and open points
 
 - Conversion help stays honest and auditable in one prompt section (# When the caller hesitates in assistant/assistant.json).
 - Trade-off: no urgency tactics, so some hesitant callers will not book on the first call.
+
+Prompt rules on a small model are not 100% reliable: the 2026-12-15 influence tests still showed Anna stating how many rooms are left when asked whether a room will sell out, and once saying breakfast is included while pricing it at 32 dollars per person in the same sentence (influence tests in docs/test-report.md). How hard Anna pushes a hesitant caller is a client business decision and should be agreed with the hotel. A stronger fix would move facts like breakfast pricing into tool results instead of the prompt, so the model cannot misstate them.
