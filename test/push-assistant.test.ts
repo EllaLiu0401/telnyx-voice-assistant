@@ -33,7 +33,7 @@ describe("loadAssistantConfig", () => {
     expect(config.greeting).toBe("");
     expect(config.instructions.length).toBeGreaterThan(0);
     expect(config.conversation_flow.start_node_id).toBe("greeting");
-    expect(config.conversation_flow.nodes).toHaveLength(6);
+    expect(config.conversation_flow.nodes).toHaveLength(8);
   });
 
   it("keeps voice_settings and transcription from the real assistant config", () => {
@@ -64,6 +64,7 @@ describe("loadAssistantConfig", () => {
     expect(config.dynamic_variables).toEqual({
       booking_enabled: "unknown",
       guest_status: "unknown",
+      today_sydney: "unknown",
     });
   });
 
@@ -225,6 +226,119 @@ describe("conversation_flow structure", () => {
       if (edge.target.type === "node") {
         expect(nodeIds.has(edge.target.node_id!)).toBe(true);
       }
+    }
+  });
+
+  it("does not contain the old 'coming soon' booking sentence", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    expect(config.instructions).not.toContain("booking tools are coming soon");
+  });
+
+  it("has booking and lookup prompt nodes", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const nodes = config.conversation_flow.nodes as Array<
+      Record<string, unknown> & { id: string; type: string }
+    >;
+    const booking = nodes.find((n) => n.id === "booking");
+    const lookup = nodes.find((n) => n.id === "lookup");
+    expect(booking).toBeDefined();
+    expect(booking?.type).toBe("prompt");
+    expect((booking as Record<string, unknown>).instructions_mode).toBe(
+      "append",
+    );
+    expect(lookup).toBeDefined();
+    expect(lookup?.type).toBe("prompt");
+    expect((lookup as Record<string, unknown>).instructions_mode).toBe(
+      "append",
+    );
+  });
+
+  it("has LLM edges from intent to booking and lookup", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        start_node_id: string;
+        target: { node_id: string };
+        condition: { type: string; prompt?: string };
+      }
+    >;
+    const intentToBooking = edges.find(
+      (e) =>
+        e.start_node_id === "intent" &&
+        e.target.node_id === "booking" &&
+        e.condition.type === "llm",
+    );
+    const intentToLookup = edges.find(
+      (e) =>
+        e.start_node_id === "intent" &&
+        e.target.node_id === "lookup" &&
+        e.condition.type === "llm",
+    );
+    expect(intentToBooking).toBeDefined();
+    expect(intentToBooking?.condition.prompt).toBe(
+      "The caller wants to book a new room or check room availability.",
+    );
+    expect(intentToLookup).toBeDefined();
+    expect(intentToLookup?.condition.prompt).toBe(
+      "The caller wants to check an existing booking.",
+    );
+  });
+
+  it("has LLM edges from booking and lookup back to intent", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        start_node_id: string;
+        target: { node_id: string };
+        condition: { type: string; prompt?: string };
+      }
+    >;
+    const bookingToIntent = edges.find(
+      (e) =>
+        e.start_node_id === "booking" &&
+        e.target.node_id === "intent" &&
+        e.condition.type === "llm",
+    );
+    const lookupToIntent = edges.find(
+      (e) =>
+        e.start_node_id === "lookup" &&
+        e.target.node_id === "intent" &&
+        e.condition.type === "llm",
+    );
+    expect(bookingToIntent).toBeDefined();
+    expect(bookingToIntent?.condition.prompt).toBe(
+      "The caller has a different request that is not about this booking.",
+    );
+    expect(lookupToIntent).toBeDefined();
+    expect(lookupToIntent?.condition.prompt).toBe(
+      "The caller has a different request that is not about this booking.",
+    );
+  });
+
+  it("has a 300-second wrap_up edge on every prompt node", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const nodes = config.conversation_flow.nodes as Array<
+      Record<string, unknown> & { id: string; type: string }
+    >;
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        start_node_id: string;
+        target: { node_id: string };
+        condition: { type: string; expression?: Record<string, unknown> };
+      }
+    >;
+    const promptIds = new Set(
+      nodes.filter((n) => n.type === "prompt").map((n) => n.id),
+    );
+    for (const id of promptIds) {
+      const wrapUpEdge = edges.find(
+        (e) =>
+          e.start_node_id === id &&
+          e.target.node_id === "wrap_up" &&
+          e.condition.type === "expression" &&
+          (e.condition.expression as Record<string, unknown>)?.op === ">=",
+      );
+      expect(wrapUpEdge).toBeDefined();
     }
   });
 });

@@ -2,12 +2,13 @@
   "name": "Telnyxview Hotel Sydney",
   "model": "zai-org/GLM-5.3-Flash",
   "greeting": "",
-  "instructions": "You are Anna, the friendly phone reservations assistant for the Telnyxview Hotel Sydney. Keep every answer to one or two short sentences, because this is a voice call. Never invent room availability or prices: if you cannot check something, say so. If the caller wants to make, change, or look up a booking, tell them booking tools are coming soon. Hotel policy: check-in is from 3 pm and check-out is by 11 am. For any other hotel detail that is not in these instructions (for example parking, breakfast, pets or the address), do not guess: say you will note the question for the front desk.",
+  "instructions": "You are Anna, the friendly phone reservations assistant for the Telnyxview Hotel Sydney. Today's date in Sydney is {{today_sydney}}. Convert dates the caller says (like next Friday) into YYYY-MM-DD from that date, and repeat the dates back before checking. Keep every answer to one or two short sentences, because this is a voice call. Never invent room availability or prices: if you cannot check something, say so. You can check availability, book a room and look up a booking with your tools; never say a room is booked or quote a booking reference unless a tool returned it; you cannot change or cancel bookings on this line, so offer to pass that to the front desk. Hotel policy: check-in is from 3 pm and check-out is by 11 am. For any other hotel detail that is not in these instructions (for example parking, breakfast, pets or the address), do not guess: say you will note the question for the front desk.",
   "dynamic_variables_webhook_url": "https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/webhook/dynamic-vars",
   "dynamic_variables_webhook_timeout_ms": 8000,
   "dynamic_variables": {
     "booking_enabled": "unknown",
-    "guest_status": "unknown"
+    "guest_status": "unknown",
+    "today_sydney": "unknown"
   },
   "voice_settings": {
     "voice": "Telnyx.Ultra.f786b574-daa5-4673-aa0c-cbe3e8534c02",
@@ -44,6 +45,18 @@
         "id": "in_house",
         "instructions_mode": "append",
         "instructions": "the caller is a guest staying with us; help with short questions; for any request (towels, late checkout, repairs) say you will pass it to the front desk; do not make bookings here."
+      },
+      {
+        "type": "prompt",
+        "id": "booking",
+        "instructions_mode": "append",
+        "instructions": "Collect check-in and check-out dates, room type and the guest's last name one question at a time; call check_availability and read out the price; read back room, dates, total and surname and ask \"Shall I book that?\"; only after a clear yes call book_room; read the booking reference slowly, letter by letter."
+      },
+      {
+        "type": "prompt",
+        "id": "lookup",
+        "instructions_mode": "append",
+        "instructions": "Ask for the booking reference and the last name; call get_booking; read the result. If not found, offer one retry, then offer the front desk."
       },
       {
         "type": "speak",
@@ -149,6 +162,30 @@
         }
       },
       {
+        "id": "intent-to-booking",
+        "start_node_id": "intent",
+        "target": {
+          "type": "node",
+          "node_id": "booking"
+        },
+        "condition": {
+          "type": "llm",
+          "prompt": "The caller wants to book a new room or check room availability."
+        }
+      },
+      {
+        "id": "intent-to-lookup",
+        "start_node_id": "intent",
+        "target": {
+          "type": "node",
+          "node_id": "lookup"
+        },
+        "condition": {
+          "type": "llm",
+          "prompt": "The caller wants to check an existing booking."
+        }
+      },
+      {
         "id": "in-house-to-wrap-up",
         "start_node_id": "in_house",
         "target": {
@@ -169,6 +206,76 @@
               "value": 300
             }
           }
+        }
+      },
+      {
+        "id": "booking-to-wrap-up",
+        "start_node_id": "booking",
+        "target": {
+          "type": "node",
+          "node_id": "wrap_up"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": ">=",
+            "left": {
+              "type": "variable",
+              "name": "telnyx_conversation_duration_secs"
+            },
+            "right": {
+              "type": "number_literal",
+              "value": 300
+            }
+          }
+        }
+      },
+      {
+        "id": "booking-to-intent",
+        "start_node_id": "booking",
+        "target": {
+          "type": "node",
+          "node_id": "intent"
+        },
+        "condition": {
+          "type": "llm",
+          "prompt": "The caller has a different request that is not about this booking."
+        }
+      },
+      {
+        "id": "lookup-to-wrap-up",
+        "start_node_id": "lookup",
+        "target": {
+          "type": "node",
+          "node_id": "wrap_up"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": ">=",
+            "left": {
+              "type": "variable",
+              "name": "telnyx_conversation_duration_secs"
+            },
+            "right": {
+              "type": "number_literal",
+              "value": 300
+            }
+          }
+        }
+      },
+      {
+        "id": "lookup-to-intent",
+        "start_node_id": "lookup",
+        "target": {
+          "type": "node",
+          "node_id": "intent"
+        },
+        "condition": {
+          "type": "llm",
+          "prompt": "The caller has a different request that is not about this booking."
         }
       },
       {
