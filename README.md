@@ -120,7 +120,7 @@ telnyx-edge storage kv key put c52f272d-e4bd-47bf-aaec-d5434167fef7 v1/flags/boo
 
 ## 8. Observability
 
-Every hop logs one JSON line with exactly 9 fields: `ts`, `level`, `event`, `conversation_id`, `caller_masked`, `node`, `outcome`, `latency_ms`, `error`.
+Every hop logs one JSON line with exactly 11 fields: `ts`, `level`, `event`, `conversation_id`, `caller_masked`, `node`, `outcome`, `latency_ms`, `error`, `booking_enabled`, `guest_status`; the last two are set only on `webhook.dynamic_vars` lines and are null elsewhere.
 
 Event names: `webhook.dynamic_vars`, `mcp.request`, `mcp.tool`, `actor.book`, `kv.read`, `kv.write`, `app.unhandled`. `latency_ms` is present on every line. `conversation_id` stitches webhook → MCP → Actor together.
 
