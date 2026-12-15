@@ -6,6 +6,7 @@ import type { BookingFlag } from "./flag";
 import { ALL_ROOM_TYPES, type HotelInventory } from "./hotel";
 import type { GuestRecord } from "./guest";
 import { log, maskPhone, type Outcome } from "./log";
+import { normalizeSurname } from "./surname";
 import { TimeoutError } from "./timeout";
 
 /** Server identity the initialize response announces (Implementation). */
@@ -33,16 +34,24 @@ export interface McpDeps {
   hotel: McpHotel;
   bearerToken: string | undefined;
   /**
-   * Server-side booking switch for book_room (AGENTS D3): "false" pauses new
-   * bookings before the Actor is called; "true" and "unknown" both book,
-   * the same fail-open policy as the webhook's default.
+   * Server-side booking switch for check_availability and book_room
+   * (AGENTS D5): "false" pauses before the Actor is called; "true" and
+   * "unknown" both continue, the same fail-open policy as the webhook's
+   * default.
    */
   readBookingFlag: (
     conversationId: string | null,
     callerMasked: string | null,
   ) => Promise<BookingFlag>;
-  /** Optional guest-index writer (edge/src/guest.ts); undefined skips storing. */
-  rememberGuest?: (callerPhone: string, booking: GuestRecord) => Promise<void>;
+  /**
+   * Optional guest-index writer (edge/src/guest.ts); undefined skips storing.
+   * Carries the booking call's conversation id for the kv.write line (O3).
+   */
+  rememberGuest?: (
+    callerPhone: string,
+    booking: GuestRecord,
+    conversationId: string | null,
+  ) => Promise<void>;
 }
 
 /** Availability result type, reused from the actor so the shapes cannot drift. */
@@ -65,11 +74,16 @@ type ToolOutcome = {
 };
 
 /** Result labels check_availability may write on its mcp.tool line (I-5). */
-type AvailabilityLabel = "available" | "unavailable" | "invalid";
+type AvailabilityLabel = "available" | "unavailable" | "invalid" | "paused";
 
 /** Result labels book_room may write on its mcp.tool line (I-5). */
 type BookLabel =
-  "confirmed" | "duplicate" | "unavailable" | "invalid" | "paused";
+  | "confirmed"
+  | "duplicate"
+  | "unavailable"
+  | "invalid"
+  | "paused"
+  | "spelling_mismatch";
 
 /** Result labels get_booking may write on its mcp.tool line (I-5). */
 type LookupLabel = "found" | "not_found" | "invalid";
@@ -155,6 +169,51 @@ function normalizeBookingRef(raw: string): string {
   return compact;
 }
 
+/** Fewest letters a spelled surname must carry to count as a spelling (I-16). */
+const MIN_SPELLING_LETTERS = 2;
+
+/** Tokens a spelled form splits into: on hyphens and spaces, empty ones dropped. */
+function spellingTokens(raw: string): string[] {
+  return raw
+    .trim()
+    .split(/[-\s]+/)
+    .filter((token) => token.length > 0);
+}
+
+/**
+ * Letters the caller spelled, uppercased, or null when the input is not one
+ * letter per token (I-16): every token must be a single letter A-Z,
+ * case-insensitive, with apostrophe tokens skipped (O'Brien); a standalone
+ * hyphen drops out as a separator, so Smith-Jones spells without its own
+ * hyphen.
+ */
+function spelledLetters(spelled: string): string | null {
+  let letters = "";
+  for (const token of spellingTokens(spelled)) {
+    if (token === "'") {
+      continue;
+    }
+    if (!/^[A-Za-z]$/.test(token)) {
+      return null;
+    }
+    letters += token.toUpperCase();
+  }
+  return letters.length >= MIN_SPELLING_LETTERS ? letters : null;
+}
+
+/**
+ * True when the value is itself a spelled form (I-16): two or more tokens,
+ * every token one letter, e.g. "T-A-Y-L-O-R" or "t a y l o r". The model
+ * put the spelling into guest_last_name, so it never reaches the Actor.
+ */
+function looksLikeSpelling(raw: string): boolean {
+  const tokens = spellingTokens(raw);
+  return (
+    tokens.length >= MIN_SPELLING_LETTERS &&
+    tokens.every((token) => /^[A-Za-z]$/.test(token))
+  );
+}
+
 /** The booking-ref format the hotel issues (docs/contracts.md, Booking reference). */
 const CANONICAL_BOOKING_REF = /^TV-[A-Z2-7]{4}$/;
 
@@ -228,11 +287,13 @@ async function runTool<L extends Outcome>(
  * Store a confirmed booking for the caller via deps.rememberGuest; only the
  * platform's caller id makes the call, and nothing about the write — a
  * missing writer, a missing caller, even a writing bug — may change the
- * spoken booking result.
+ * spoken booking result. The conversation id rides along so the kv.write
+ * line names the call that stored the record (O3).
  */
 async function rememberCallerBooking(
   deps: McpDeps,
   extra: { _meta?: Record<string, unknown> },
+  conversationId: string | null,
   booking: GuestRecord,
 ): Promise<void> {
   const remember = deps.rememberGuest;
@@ -241,7 +302,7 @@ async function rememberCallerBooking(
     return;
   }
   try {
-    await remember(caller, booking);
+    await remember(caller, booking, conversationId);
   } catch (err) {
     // The recorder contract says it never throws; if that is ever wrong,
     // the booking still stands and this stays out of the tool result.
@@ -283,6 +344,12 @@ const bookRoomInput = {
     .string()
     .min(1)
     .describe("The guest's last name as the caller gives it."),
+  spelled_last_name: z
+    .string()
+    .min(1)
+    .describe(
+      "The caller's letter-by-letter spelling of the guest's last name, one letter per token separated by hyphens or spaces, e.g. T-A-Y-L-O-R. Apostrophe and hyphen tokens are allowed and ignored. Must match guest_last_name.",
+    ),
 };
 
 /** Input contract of get_booking (docs/contracts.md, MCP tools). */
@@ -304,6 +371,10 @@ const INVALID_DATES_TEXT =
 /** The server-side pause answer; a normal result, because nothing failed (KV flag false). */
 const BOOKING_PAUSED_TEXT =
   "New bookings are paused today. I can still look up an existing booking.";
+
+/** The spelling-check answer (I-16); a normal result, because the model, not the caller, must fix it. */
+const SPELLING_MISMATCH_TEXT =
+  "The spelled surname does not match the name. Read the spelling back to the caller letter by letter, get a clear yes, then call book_room again with matching guest_last_name and spelled_last_name.";
 
 /**
  * A book timeout is recoverable: book() is idempotent per conversation_id, so
@@ -334,6 +405,20 @@ function registerCheckAvailability(
         outcome,
         "Availability could not be checked right now. Please try again shortly.",
         async (): Promise<ToolAnswer<AvailabilityLabel>> => {
+          // The same pause check in the same position as book_room (I-14):
+          // the workflow routes on the flag, but nodes cannot gate tools
+          // (AGENTS D5), and a paused hotel must not quote availability
+          // either; a failed read fails open like book_room.
+          const flag = await deps.readBookingFlag(
+            conversationId,
+            maskPhone(callerFrom(extra)),
+          );
+          if (flag === "false") {
+            return {
+              label: "paused",
+              response: reply(BOOKING_PAUSED_TEXT, { status: "paused" }),
+            };
+          }
           const result = await deps.hotel.availability({
             check_in: args.check_in,
             check_out: args.check_out,
@@ -376,7 +461,7 @@ function registerBookRoom(
     "book_room",
     {
       description:
-        "Book a room at the Telnyxview Hotel Sydney: one room of a room type for a stay. Returns the booking reference, or a reason the stay could not be booked.",
+        "Book a room at the Telnyxview Hotel Sydney: one room of a room type for a stay. guest_last_name and spelled_last_name are both required, and the spelled surname must match the guest's last name. Returns the booking reference, or a reason the stay could not be booked.",
       inputSchema: bookRoomInput,
     },
     async (args, extra) => {
@@ -395,6 +480,24 @@ function registerBookRoom(
         outcome,
         "The booking could not be made right now. Please try again shortly.",
         async (): Promise<ToolAnswer<BookLabel>> => {
+          // The spelled-surname check runs first, before the flag read and
+          // any Actor call (I-16): a name whose spelling was never read back
+          // to the caller must not book, and neither may a guest_last_name
+          // that is itself a spelled form, e.g. "T-A-Y-L-O-R".
+          const surname = normalizeSurname(args.guest_last_name);
+          const letters = spelledLetters(args.spelled_last_name);
+          if (
+            looksLikeSpelling(args.guest_last_name) ||
+            letters === null ||
+            letters !== surname
+          ) {
+            return {
+              label: "spelling_mismatch",
+              response: reply(SPELLING_MISMATCH_TEXT, {
+                status: "spelling_mismatch",
+              }),
+            };
+          }
           // The workflow routes on the flag, but nodes cannot gate tools
           // (AGENTS D5), so the server enforces the switch too: "false"
           // means no booking call at all, while a failed read fails open.
@@ -417,7 +520,7 @@ function registerBookRoom(
           });
           switch (result.status) {
             case "confirmed": {
-              await rememberCallerBooking(deps, extra, {
+              await rememberCallerBooking(deps, extra, conversationId, {
                 booking_ref: result.booking_ref,
                 check_in: args.check_in,
                 check_out: args.check_out,

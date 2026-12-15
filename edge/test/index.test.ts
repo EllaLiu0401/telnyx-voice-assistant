@@ -153,6 +153,7 @@ function mcpStayArgs(): Record<string, unknown> {
     check_in: "2026-12-25",
     check_out: "2026-12-27",
     guest_last_name: SURNAME,
+    spelled_last_name: "V-A-S-Q-U-E-Z",
   };
 }
 
@@ -1001,5 +1002,31 @@ describe("book_room booking switch", () => {
         }),
       ],
     );
+  });
+
+  it("logs the booking call's conversation id on the kv.write guest line", async () => {
+    const book = vi.fn(async () => ({
+      status: "confirmed" as const,
+      booking_ref: "TV-AB2C",
+    }));
+    const response = await appWithKey(kvSplit("true", null), {
+      hotel: { ...fakeHotel(), book },
+    }).fetch(mcpToolCallRequest("book_room", mcpStayArgs()));
+
+    expect(response.status).toBe(200);
+    const result = await mcpResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(book).toHaveBeenCalledTimes(1);
+
+    const writeLines = parsedLines().filter(
+      (entry) => entry.event === "kv.write",
+    );
+    expect(writeLines).toHaveLength(1);
+    expect(writeLines[0]).toMatchObject({
+      level: "info",
+      node: "guest",
+      outcome: "ok",
+      conversation_id: MCP_CONVERSATION_ID,
+    });
   });
 });

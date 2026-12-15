@@ -139,7 +139,7 @@ describe("makeGuestRecorder", () => {
 
   it("writes the guest key, the JSON record and a check-out-plus-one-day TTL", async () => {
     const { remember, put } = recorder();
-    await remember("+61 491 570 006", booking);
+    await remember("+61 491 570 006", booking, "conv-r-1");
     expect(put).toHaveBeenCalledWith(
       guestKey(await guestHmac("61491570006", "unit-test-key")),
       JSON.stringify(booking),
@@ -154,9 +154,34 @@ describe("makeGuestRecorder", () => {
     expect(logged).toMatchObject({
       level: "info",
       event: "kv.write",
+      conversation_id: "conv-r-1",
       node: "guest",
       outcome: "ok",
     });
+  });
+
+  it("carries the booking call's conversation id on every kv.write line", async () => {
+    const ok = recorder();
+    await ok.remember("61491570006", booking, "conv-r-2");
+    const { remember } = recorder({
+      put: vi.fn(async (): Promise<unknown> => {
+        throw new Error("kv write failed");
+      }),
+    });
+    await remember("+61 491 570 006", booking, "conv-r-3");
+    await remember("sip:web@voice.telnyx.com", booking, "conv-r-4");
+
+    const lines = [...stdoutLines, ...stderrLines]
+      .filter((line) => line.includes('"kv.write"'))
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    // ok, kv_error and skipped_no_phone all name the booking call (O3).
+    expect(lines.map((line) => [line.outcome, line.conversation_id])).toEqual(
+      expect.arrayContaining([
+        ["ok", "conv-r-2"],
+        ["kv_error", "conv-r-3"],
+        ["skipped_no_phone", "conv-r-4"],
+      ]),
+    );
   });
 
   it("skips the write without a phone, logging skipped_no_phone at info", async () => {
@@ -164,13 +189,16 @@ describe("makeGuestRecorder", () => {
     for (const caller of ["sip:webcaller@voice.telnyx.com", "12", null]) {
       const { remember, put } = recorder();
       const linesBefore = stdoutLines.length;
-      await expect(remember(caller, booking)).resolves.toBeUndefined();
+      await expect(
+        remember(caller, booking, "conv-r-5"),
+      ).resolves.toBeUndefined();
       expect(put).not.toHaveBeenCalled();
       expect(stderrLines).toHaveLength(0);
       expect(stdoutLines).toHaveLength(linesBefore + 1);
       expect(JSON.parse(stdoutLines[linesBefore] as string)).toMatchObject({
         level: "info",
         event: "kv.write",
+        conversation_id: "conv-r-5",
         node: "guest",
         outcome: "skipped_no_phone",
       });
@@ -184,10 +212,13 @@ describe("makeGuestRecorder", () => {
       getHmacKey: () => undefined,
       now: () => new Date("2026-12-14T02:30:00Z"),
     });
-    await expect(remember("61491570006", booking)).resolves.toBeUndefined();
+    await expect(
+      remember("61491570006", booking, "conv-r-6"),
+    ).resolves.toBeUndefined();
     expect(kv.put).not.toHaveBeenCalled();
     expect(JSON.parse(stderrLines[0] as string)).toMatchObject({
       outcome: "kv_error",
+      conversation_id: "conv-r-6",
       error: "missing hmac key",
     });
   });
@@ -198,10 +229,13 @@ describe("makeGuestRecorder", () => {
       booking_ref: "TV-AB2C",
       check_in: "2026-12-25",
     } as never as GuestRecord;
-    await expect(remember("61491570006", broken)).resolves.toBeUndefined();
+    await expect(
+      remember("61491570006", broken, "conv-r-7"),
+    ).resolves.toBeUndefined();
     expect(put).not.toHaveBeenCalled();
     expect(JSON.parse(stderrLines[0] as string)).toMatchObject({
       outcome: "kv_error",
+      conversation_id: "conv-r-7",
       error: "invalid guest record",
     });
   });
@@ -212,7 +246,9 @@ describe("makeGuestRecorder", () => {
         throw new Error("kv write failed");
       }),
     });
-    await expect(remember("+61 491 570 006", booking)).resolves.toBeUndefined();
+    await expect(
+      remember("+61 491 570 006", booking, "conv-r-8"),
+    ).resolves.toBeUndefined();
     const logged = JSON.parse(stderrLines[0] as string) as Record<
       string,
       unknown
@@ -221,6 +257,7 @@ describe("makeGuestRecorder", () => {
     expect(logged).toMatchObject({
       level: "error",
       event: "kv.write",
+      conversation_id: "conv-r-8",
       node: "guest",
       outcome: "kv_error",
       error: "Error: kv write failed",
@@ -231,11 +268,15 @@ describe("makeGuestRecorder", () => {
 
   it("clamps the TTL to 60 seconds for an already past check-out", async () => {
     const { remember, put } = recorder();
-    await remember("61491570006", {
-      ...booking,
-      check_in: "2026-12-12",
-      check_out: "2026-12-13",
-    });
+    await remember(
+      "61491570006",
+      {
+        ...booking,
+        check_in: "2026-12-12",
+        check_out: "2026-12-13",
+      },
+      "conv-r-9",
+    );
     expect(put).toHaveBeenCalledWith(expect.any(String), expect.any(String), {
       expirationTtl: 60,
     });

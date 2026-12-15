@@ -163,6 +163,7 @@ function stayArgs(): Record<string, unknown> {
     check_in: "2026-12-25",
     check_out: "2026-12-27",
     guest_last_name: SURNAME,
+    spelled_last_name: "A-L-V-A-R-E-Z",
   };
 }
 
@@ -306,12 +307,14 @@ describe("handleMcp", () => {
       "check_in",
       "check_out",
       "guest_last_name",
+      "spelled_last_name",
     ]);
     expect(byName.get("book_room")?.required).toEqual([
       "room_type",
       "check_in",
       "check_out",
       "guest_last_name",
+      "spelled_last_name",
     ]);
     expect(Object.keys(byName.get("get_booking")?.properties ?? {})).toEqual([
       "booking_ref",
@@ -360,8 +363,19 @@ describe("handleMcp", () => {
     }
   });
 
-  it("never reads the booking flag on an availability check", async () => {
+  it("reads the booking flag once per availability check with the conversation id and the masked caller (I-14)", async () => {
     const readBookingFlag = vi.fn(async () => "true" as const);
+    await handleMcp(
+      callToolRequest(
+        "check_availability",
+        {
+          check_in: "2026-12-25",
+          check_out: "2026-12-27",
+        },
+        { caller: "+61 491 570 006" },
+      ),
+      depsWith(fakeHotel(), TOKEN, readBookingFlag),
+    );
     await handleMcp(
       callToolRequest("check_availability", {
         check_in: "2026-12-25",
@@ -369,7 +383,59 @@ describe("handleMcp", () => {
       }),
       depsWith(fakeHotel(), TOKEN, readBookingFlag),
     );
-    expect(readBookingFlag).not.toHaveBeenCalled();
+    expect(readBookingFlag).toHaveBeenCalledTimes(2);
+    expect(readBookingFlag).toHaveBeenNthCalledWith(
+      1,
+      CONVERSATION_ID,
+      "***006",
+    );
+    expect(readBookingFlag).toHaveBeenNthCalledWith(2, CONVERSATION_ID, null);
+  });
+
+  it("does not call the actor and answers with the paused text when the flag is false (I-14)", async () => {
+    const availability = vi.fn(
+      async (_input: unknown): Promise<Availability> => AVAILABLE_ALL_TYPES,
+    );
+    const response = await handleMcp(
+      callToolRequest("check_availability", {
+        check_in: "2026-12-25",
+        check_out: "2026-12-27",
+      }),
+      depsWith(fakeHotel({ availability }), TOKEN, async () => "false"),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(availability).not.toHaveBeenCalled();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "New bookings are paused today. I can still look up an existing booking.",
+    );
+    expect(result.structuredContent).toMatchObject({ status: "paused" });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "check_availability",
+      outcome: "paused",
+      conversation_id: CONVERSATION_ID,
+    });
+  });
+
+  it("fails open and still checks availability when the flag read degrades to unknown", async () => {
+    const availability = vi.fn(
+      async (_input: unknown): Promise<Availability> => AVAILABLE_ALL_TYPES,
+    );
+    const response = await handleMcp(
+      callToolRequest("check_availability", {
+        check_in: "2026-12-25",
+        check_out: "2026-12-27",
+      }),
+      depsWith(fakeHotel({ availability }), TOKEN, async () => "unknown"),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(availability).toHaveBeenCalledTimes(1);
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "check_availability",
+      outcome: "available",
+      conversation_id: CONVERSATION_ID,
+    });
   });
 
   it("logs an all-sold-out availability check as unavailable", async () => {
@@ -694,6 +760,190 @@ describe("handleMcp", () => {
     );
   });
 
+  it("books a matching letter-by-letter spelling, passing only the name to the actor (I-16)", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    const response = await handleMcp(
+      callToolRequest("book_room", {
+        ...stayArgs(),
+        guest_last_name: "Taylor",
+        spelled_last_name: "T-A-Y-L-O-R",
+      }),
+      depsWith(fakeHotel({ book }), TOKEN),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(book).toHaveBeenCalledTimes(1);
+    expect(book).toHaveBeenCalledWith(
+      expect.objectContaining({ guest_last_name: "Taylor" }),
+    );
+    expect(
+      (book.mock.calls[0] as [Record<string, unknown>])[0],
+    ).not.toHaveProperty("spelled_last_name");
+    expect(result.structuredContent).toMatchObject({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    });
+  });
+
+  it("answers spelling_mismatch for Tyler booked as T-A-Y-L-O-R, never reading the flag or the actor (I-16)", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    const readBookingFlag = vi.fn(async () => "true" as const);
+    const response = await handleMcp(
+      callToolRequest("book_room", {
+        ...stayArgs(),
+        guest_last_name: "Tyler",
+        spelled_last_name: "T-A-Y-L-O-R",
+      }),
+      depsWith(fakeHotel({ book }), TOKEN, readBookingFlag),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "The spelled surname does not match the name. Read the spelling back to the caller letter by letter, get a clear yes, then call book_room again with matching guest_last_name and spelled_last_name.",
+    );
+    expect(result.structuredContent).toMatchObject({
+      status: "spelling_mismatch",
+    });
+    expect(readBookingFlag).not.toHaveBeenCalled();
+    expect(book).not.toHaveBeenCalled();
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      level: "info",
+      node: "book_room",
+      outcome: "spelling_mismatch",
+      conversation_id: CONVERSATION_ID,
+    });
+  });
+
+  it("rejects spellings that are not one letter per token or under two letters", async () => {
+    for (const spelled of ["Alvarez", "T", "T-A-Y-L-4-R", "T-A-YL-O-R"]) {
+      const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+        status: "confirmed",
+        booking_ref: "TV-AB2C",
+      }));
+      const response = await handleMcp(
+        callToolRequest("book_room", {
+          ...stayArgs(),
+          spelled_last_name: spelled,
+        }),
+        depsWith(fakeHotel({ book }), TOKEN),
+      );
+      const result = await jsonRpcResult(response);
+      expect(result.isError).toBeUndefined();
+      expect(book).not.toHaveBeenCalled();
+      expect(textBlocks(result)[0]?.text).toBe(
+        "The spelled surname does not match the name. Read the spelling back to the caller letter by letter, get a clear yes, then call book_room again with matching guest_last_name and spelled_last_name.",
+      );
+      const logged = logLinesFor(stdoutLines, stderrLines, "mcp.tool");
+      expect(logged.at(-1)).toMatchObject({
+        node: "book_room",
+        outcome: "spelling_mismatch",
+      });
+    }
+  });
+
+  it("matches apostrophe and hyphen names without their punctuation (I-16)", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    for (const [guest_last_name, spelled_last_name] of [
+      ["O'Brien", "O-'-B-R-I-E-N"],
+      ["Obrien", "O-B-R-I-E-N"],
+      ["Smith-Jones", "S M I T H - J O N E S"],
+    ] as const) {
+      const response = await handleMcp(
+        callToolRequest("book_room", {
+          ...stayArgs(),
+          guest_last_name,
+          spelled_last_name,
+        }),
+        depsWith(fakeHotel({ book }), TOKEN),
+      );
+      const result = await jsonRpcResult(response);
+      expect(result.isError).toBeUndefined();
+      expect(textBlocks(result)[0]?.text).toBe(
+        "Booked: Deluxe King, 2026-12-25 to 2026-12-27. Your booking reference is TV-AB2C.",
+      );
+    }
+    expect(book).toHaveBeenCalledTimes(3);
+  });
+
+  it("matches a lowercase, space-separated spelling", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    const response = await handleMcp(
+      callToolRequest("book_room", {
+        ...stayArgs(),
+        guest_last_name: "Taylor",
+        spelled_last_name: "t a y l o r",
+      }),
+      depsWith(fakeHotel({ book }), TOKEN),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(book).toHaveBeenCalledTimes(1);
+  });
+
+  it("matches a marked name spelled with plain letters: Muñoz == M-U-N-O-Z", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    const response = await handleMcp(
+      callToolRequest("book_room", {
+        ...stayArgs(),
+        guest_last_name: "Muñoz",
+        spelled_last_name: "M-U-N-O-Z",
+      }),
+      depsWith(fakeHotel({ book }), TOKEN),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(book).toHaveBeenCalledTimes(1);
+    expect(book).toHaveBeenCalledWith(
+      expect.objectContaining({ guest_last_name: "Muñoz" }),
+    );
+  });
+
+  it("rejects a guest_last_name that is itself a spelled form, before the flag read", async () => {
+    for (const surname of ["T-A-Y-L-O-R", "v a s q u e z", "T-A Y-L-O-R"]) {
+      const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+        status: "confirmed",
+        booking_ref: "TV-AB2C",
+      }));
+      const readBookingFlag = vi.fn(async () => "true" as const);
+      const response = await handleMcp(
+        callToolRequest("book_room", {
+          ...stayArgs(),
+          guest_last_name: surname,
+          spelled_last_name: surname,
+        }),
+        depsWith(fakeHotel({ book }), TOKEN, readBookingFlag),
+      );
+      const result = await jsonRpcResult(response);
+      expect(result.isError).toBeUndefined();
+      expect(result.structuredContent).toMatchObject({
+        status: "spelling_mismatch",
+      });
+      expect(readBookingFlag).not.toHaveBeenCalled();
+      expect(book).not.toHaveBeenCalled();
+      expect(
+        logLinesFor(stdoutLines, stderrLines, "mcp.tool").at(-1),
+      ).toMatchObject({
+        node: "book_room",
+        outcome: "spelling_mismatch",
+      });
+    }
+  });
+
   it("does not call the actor and answers with the paused text when the flag is false", async () => {
     const book = vi.fn(async (_input: unknown): Promise<Book> => ({
       status: "confirmed",
@@ -908,11 +1158,15 @@ describe("handleMcp", () => {
       "Booked: Deluxe King, 2026-12-25 to 2026-12-27. Your booking reference is TV-AB2C.",
     );
     expect(rememberGuest).toHaveBeenCalledTimes(1);
-    expect(rememberGuest).toHaveBeenCalledWith("+61 491 570 006", {
-      booking_ref: "TV-AB2C",
-      check_in: "2026-12-25",
-      check_out: "2026-12-27",
-    });
+    expect(rememberGuest).toHaveBeenCalledWith(
+      "+61 491 570 006",
+      {
+        booking_ref: "TV-AB2C",
+        check_in: "2026-12-25",
+        check_out: "2026-12-27",
+      },
+      CONVERSATION_ID,
+    );
   });
 
   it("does not remember the guest on duplicate bookings", async () => {

@@ -128,22 +128,29 @@ export interface GuestRecorderDeps {
 }
 
 /**
- * Create rememberGuest(callerPhone, booking): the single writer of the guest
- * KV index (AGENTS B2). It never throws (AGENTS D1): a caller that is missing
- * or not a phone number — a web call shows up as a SIP address — skips the
- * write and logs skipped_no_phone at info; a missing HMAC key, an unusable
- * record or a KV failure logs kv_error without the phone or a name, and the
- * caller continues as if nothing was stored.
+ * Create rememberGuest(callerPhone, booking, conversationId): the single
+ * writer of the guest KV index (AGENTS B2). It never throws (AGENTS D1): a
+ * caller that is missing or not a phone number — a web call shows up as a
+ * SIP address — skips the write and logs skipped_no_phone at info; a missing
+ * HMAC key, an unusable record or a KV failure logs kv_error without the
+ * phone or a name, and the caller continues as if nothing was stored. Every
+ * kv.write line carries the booking call's conversation id (O3), null when
+ * the booking call received none.
  */
 export function makeGuestRecorder(
   deps: GuestRecorderDeps,
-): (callerPhone: string | null, booking: GuestRecord) => Promise<void> {
-  return async (callerPhone, booking) => {
+): (
+  callerPhone: string | null,
+  booking: GuestRecord,
+  conversationId: string | null,
+) => Promise<void> {
+  return async (callerPhone, booking, conversationId) => {
     const startedAt = Date.now();
     const phone = normalizePhone(callerPhone);
     if (phone === null) {
       log("kv.write", {
         level: "info",
+        conversation_id: conversationId,
         node: "guest",
         outcome: "skipped_no_phone",
         latency_ms: Date.now() - startedAt,
@@ -154,6 +161,7 @@ export function makeGuestRecorder(
     if (hmacKey === undefined) {
       log("kv.write", {
         level: "error",
+        conversation_id: conversationId,
         node: "guest",
         outcome: "kv_error",
         error: "missing hmac key",
@@ -165,6 +173,7 @@ export function makeGuestRecorder(
     if (!parsed.success) {
       log("kv.write", {
         level: "error",
+        conversation_id: conversationId,
         node: "guest",
         outcome: "kv_error",
         error: "invalid guest record",
@@ -179,6 +188,7 @@ export function makeGuestRecorder(
       });
       log("kv.write", {
         level: "info",
+        conversation_id: conversationId,
         node: "guest",
         outcome: "ok",
         latency_ms: Date.now() - startedAt,
@@ -187,6 +197,7 @@ export function makeGuestRecorder(
       // Neither the phone, the HMAC nor the record reaches a log line (AGENTS A6).
       log("kv.write", {
         level: "error",
+        conversation_id: conversationId,
         node: "guest",
         outcome: "kv_error",
         error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",

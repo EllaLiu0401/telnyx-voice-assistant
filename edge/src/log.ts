@@ -18,6 +18,7 @@ export type Outcome =
   | "confirmed"
   | "duplicate"
   | "paused"
+  | "spelling_mismatch"
   | "no_conversation"
   | "found"
   | "not_found"
