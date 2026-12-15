@@ -7,7 +7,7 @@ declare global {
   interface Env {
     HOTEL: __TelnyxActorNamespace<HotelInventory>;
     HOTEL_KV: __TelnyxKvNamespace;
-    SECRETS: { get(binding: "TELNYX_PUBLIC_KEY" | "GUEST_HMAC_KEY"): Promise<string> };
+    SECRETS: { get(binding: "TELNYX_PUBLIC_KEY" | "GUEST_HMAC_KEY" | "MCP_BEARER_TOKEN"): Promise<string> };
   }
 }
 
@@ -15,7 +15,7 @@ declare module "@telnyx/edge-runtime" {
   interface Env {
     HOTEL: __TelnyxActorNamespace<HotelInventory>;
     HOTEL_KV: __TelnyxKvNamespace;
-    SECRETS: { get(binding: "TELNYX_PUBLIC_KEY" | "GUEST_HMAC_KEY"): Promise<string> };
+    SECRETS: { get(binding: "TELNYX_PUBLIC_KEY" | "GUEST_HMAC_KEY" | "MCP_BEARER_TOKEN"): Promise<string> };
   }
 }
 
