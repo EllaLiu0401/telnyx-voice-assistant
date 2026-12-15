@@ -30,6 +30,8 @@ Five things to say:
 curl https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/health/deep
 ```
 
+What we tested and what broke: [docs/test-report.md](docs/test-report.md)
+
 ## 3. Architecture
 
 ```mermaid
