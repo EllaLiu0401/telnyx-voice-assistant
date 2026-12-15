@@ -4,3 +4,4 @@ dist
 .telnyx
 coverage
 edge/telnyx-env.d.ts
+docs/evidence
