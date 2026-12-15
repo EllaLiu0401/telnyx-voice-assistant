@@ -4,10 +4,11 @@ Source of truth for exact names and shapes. If code disagrees, stop and ask (AGE
 
 ## Formats
 
-| Kind             | Format                                      |
-| ---------------- | ------------------------------------------- |
-| Dates            | ISO `YYYY-MM-DD`                            |
-| Normalized phone | E.164 digits without `+` (e.g. 61491570006) |
+| Kind             | Format                                                                  |
+| ---------------- | ----------------------------------------------------------------------- |
+| Dates            | ISO `YYYY-MM-DD`                                                        |
+| Normalized phone | E.164 digits without `+` (e.g. 61491570006)                             |
+| Spelled surname  | One letter per token separated by hyphens or spaces, e.g. `T-A-Y-L-O-R` |
 
 ## Routes
 
@@ -41,12 +42,12 @@ Assistant setting: `dynamic_variables_webhook_timeout_ms` = 8000.
 
 ## Actor `HotelInventory` (single instance `v1.hotel.sydney`)
 
-| Method                     | Args                                                                   | Returns / result                                                                                              | Notes                                                                                          |
-| -------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `availability`             | `check_in, check_out, room_type?, conversation_id?`                    | `ok` with one row (`room_type`, `available`, `price_per_night`, `total`) per requested type, or `invalid`     | read-only; `invalid` on bad input or a stay outside the policy window                          |
-| `getBooking`               | `booking_ref, guest_last_name, conversation_id?`                       | `found` with `booking_ref`, `room_type`, `check_in`, `check_out`, or `not_found`                              | read-only; requires both; a wrong surname answers the same `not_found` as an unknown ref       |
-| `book` (the only mutation) | `{ conversation_id, room_type, check_in, check_out, guest_last_name }` | `{ status: "confirmed" \| "duplicate", booking_ref }`, `{ status: "unavailable" }` or `{ status: "invalid" }` | check inventory, decrement, write booking and write idempotency key all inside this one method |
-| `ping`                     | none                                                                   | `"ok"`                                                                                                        | cheap Actor reachability probe for `/health`                                                   |
+| Method                     | Args                                                                   | Returns / result                                                                                              | Notes                                                                                                                                                                                             |
+| -------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `availability`             | `check_in, check_out, room_type?, conversation_id?`                    | `ok` with one row (`room_type`, `available`, `price_per_night`, `total`) per requested type, or `invalid`     | read-only; `invalid` on bad input or a stay outside the policy window                                                                                                                             |
+| `getBooking`               | `booking_ref, guest_last_name, conversation_id?`                       | `found` with `booking_ref`, `room_type`, `check_in`, `check_out`, or `not_found`                              | read-only; requires both; surnames match through the shared normaliser (book_room spelled surname), so `O'Brien` matches `Obrien`; a wrong surname answers the same `not_found` as an unknown ref |
+| `book` (the only mutation) | `{ conversation_id, room_type, check_in, check_out, guest_last_name }` | `{ status: "confirmed" \| "duplicate", booking_ref }`, `{ status: "unavailable" }` or `{ status: "invalid" }` | check inventory, decrement, write booking and write idempotency key all inside this one method                                                                                                    |
+| `ping`                     | none                                                                   | `"ok"`                                                                                                        | cheap Actor reachability probe for `/health`                                                                                                                                                      |
 
 The optional `conversation_id` on `availability` and `getBooking` is trace-only: the platform's `_meta` id the MCP tool passes along so the actor line can be tied to its `mcp.tool` line. It never authorizes anything (AGENTS.md A5).
 
@@ -54,13 +55,15 @@ Inventory: 3 room types × 2 rooms per night. Nothing is initialised on first ac
 
 Bookable nights: `check_in` today (Australia/Sydney) or later, `check_in < check_out`, and `check_out` no more than 30 days after today; both `availability` and `book` answer `invalid` outside that window.
 
-`book` idempotency per `conversation_id`: the same stay (same `room_type`, `check_in`, `check_out`; `guest_last_name` equal trimmed and case-insensitively) returns `confirmed` again with the same ref; a different stay returns `duplicate` with the first booking's ref. `unavailable` = no room of that type free on at least one night of the stay.
+`book` idempotency per `conversation_id`: the same stay (same `room_type`, `check_in`, `check_out`; `guest_last_name` equal under the shared surname normaliser — NFD, marks stripped, A–Z only, uppercased) returns `confirmed` again with the same ref; a different stay returns `duplicate` with the first booking's ref. `unavailable` = no room of that type free on at least one night of the stay.
 
 Actor state: one object under storage key `v1/state` — night counters keyed `date|roomType`, bookings by ref, and a `conversation_id` → ref index. Each `book` does exactly one `put` of the whole state, so counters, booking and idempotency key land together or not at all.
 
 Booking ref: `TV-` + 4 random characters from `ABCDEFGHIJKLMNOPQRSTUVWXYZ234567` (uppercase base32, no lookalikes); up to 5 picks against existing refs, and if every pick collides `book` fails with `booking_ref_exhausted`.
 
 Client-side budgets on every Actor call the Edge app makes (code constants in `edge/src/index.ts`, AGENTS.md C2): `availability` and `getBooking` run under `ACTOR_READ_TIMEOUT_MS` = 3000 ms, `book` under `ACTOR_BOOK_TIMEOUT_MS` = 5000 ms. A timed-out call becomes a `tool_error` result; a `book` timeout answers an error text telling the assistant to call `book_room` once more with the same details — safe because `book` is idempotent per conversation id.
+
+The Telnyx Edge runtime exposes no background-task API (no waitUntil) as of 2026-12-15, so the guest-index KV write is awaited; voice tests measured book_room at 2.2–4.2 s, mostly KV.
 
 ## Room types (code constants, AUD per night)
 
@@ -80,15 +83,23 @@ Format: `TV-` + 4 uppercase base32 characters.
 
 ## MCP tools
 
-| Tool                 | Args                                              | Notes                                                                                                                                                                                                                                                                                                 |
-| -------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check_availability` | `check_in, check_out, room_type?`                 | reads `availability`                                                                                                                                                                                                                                                                                  |
-| `book_room`          | `room_type, check_in, check_out, guest_last_name` | reads `v1/flags/booking_enabled` (2500 ms budget) before anything else: `false` → no Actor call and the reply "New bookings are paused today. I can still look up an existing booking." (`paused` on the `mcp.tool` line); `true` or `unknown` (KV failed, fail open like the webhook) → calls `book` |
-| `get_booking`        | `booking_ref, guest_last_name`                    | requires both; never trust model-supplied IDs (AGENTS.md A5)                                                                                                                                                                                                                                          |
+| Tool                 | Args                                                                 | Notes                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `check_availability` | `check_in, check_out, room_type?`                                    | reads `v1/flags/booking_enabled` first, with the same readBookingFlag as `book_room` (2500 ms budget, fail-open on `"unknown"`): `false` → no Actor call and the reply "New bookings are paused today. I can still look up an existing booking." (`paused` on the `mcp.tool` line); `true` or `unknown` → reads `availability` |
+| `book_room`          | `room_type, check_in, check_out, guest_last_name, spelled_last_name` | the spelled-surname check (below) runs first; then the flag: `false` → no Actor call and the reply "New bookings are paused today. I can still look up an existing booking." (`paused` on the `mcp.tool` line); `true` or `unknown` (KV failed, fail open like the webhook) → calls `book`                                     |
+| `get_booking`        | `booking_ref, guest_last_name`                                       | requires both; never trust model-supplied IDs (AGENTS.md A5)                                                                                                                                                                                                                                                                   |
 
 No other tool exists. In-house guest requests have no tool: the workflow's in_house prompt sends them to reception (dial 0 from the room phone).
 
 Conversation id comes from `params._meta.telnyx_conversation_id`; the caller, used only for the guest KV index, from `params._meta.caller`.
+
+### `book_room` spelled surname (I-16)
+
+`guest_last_name` and `spelled_last_name` are both required and must match. `spelled_last_name` is the caller's letter-by-letter spelling of the surname: one letter per token separated by hyphens or spaces, e.g. `T-A-Y-L-O-R`; apostrophe and hyphen tokens are allowed and ignored for the comparison (`O'Brien`, `Smith-Jones`).
+
+Surname comparison uses one shared normaliser (`edge/src/surname.ts`), the same form the Actor's surname matching uses: Unicode NFD, strip combining marks, keep letters A–Z only, uppercase. It only makes matching more lenient, so existing bookings still match: `O'Brien` == `Obrien`, `Muñoz` == `M-U-N-O-Z`, `Smith-Jones` == `SMITHJONES`.
+
+Validated before the flag read and before any Actor call: every non-ignored token must be one letter A–Z (case-insensitive), the spelling must carry at least 2 letters, the normalized spelling must equal the normalized `guest_last_name`, and `guest_last_name` must not itself look like a spelling (two or more tokens, every token one letter, e.g. `T-A-Y-L-O-R`). If any check fails the Actor is never called, the `mcp.tool` line says `spelling_mismatch`, and the normal (not error) reply is: "The spelled surname does not match the name. Read the spelling back to the caller letter by letter, get a clear yes, then call book_room again with matching guest_last_name and spelled_last_name."
 
 ## Secrets (names only)
 
@@ -104,21 +115,27 @@ Stored in `telnyx-edge secrets` / Telnyx integration secrets; never in code or l
 
 One JSON line per hop with exactly the 11 fields (AGENTS.md C4 names the original 9): `ts`, `level`, `event`, `conversation_id`, `caller_masked`, `node`, `outcome`, `latency_ms`, `error`, `booking_enabled`, `guest_status`. The last two carry the just-computed webhook variables on the `webhook.dynamic_vars` ok/missing_ids lines — including values that degraded to `"unknown"` — and are null everywhere else; lines answered before anything was computed (bad signature, bad payload, degraded default) log null. The raw phone never appears; the caller rides only in `caller_masked`.
 
-`outcome` ∈ ok \| degraded_default \| bad_signature \| bad_payload \| unauthorized \| actor_error \| kv_error \| tool_error \| skipped_no_phone \| available \| unavailable \| invalid \| confirmed \| duplicate \| paused \| no_conversation \| found \| not_found.
+`outcome` ∈ ok \| degraded_default \| bad_signature \| bad_payload \| unauthorized \| actor_error \| kv_error \| tool_error \| skipped_no_phone \| available \| unavailable \| invalid \| confirmed \| duplicate \| paused \| spelling_mismatch \| no_conversation \| found \| not_found.
 
 ### Event `mcp.tool`
 
 One line per MCP tool call, in addition to the request's `mcp.request` line (I-5). `node` = the tool name, `outcome` = the result from a small fixed set; `no_conversation` and `tool_error` log at error level, everything else at info. The line never carries a surname, phone number or booking reference.
 
-| Tool (`node`)        | `outcome`                                                                                                                                                                                    |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check_availability` | `available` (a requested room type is free) \| `unavailable` (every requested type sold out) \| `invalid` (stay outside the policy window) \| `tool_error`                                   |
-| `book_room`          | `confirmed` \| `duplicate` \| `unavailable` \| `invalid` \| `paused` (booking flag false; the Actor is never called) \| `no_conversation` (platform sent no conversation id) \| `tool_error` |
-| `get_booking`        | `found` \| `not_found` \| `invalid` (booking ref outside the `TV-` base32 format; the spoken answer stays not_found) \| `tool_error`                                                         |
+| Tool (`node`)        | `outcome`                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `check_availability` | `available` (a requested room type is free) \| `unavailable` (every requested type sold out) \| `invalid` (stay outside the policy window) \| `paused` (booking flag false; the Actor is never called) \| `tool_error`                                                               |
+| `book_room`          | `confirmed` \| `duplicate` \| `unavailable` \| `invalid` \| `paused` (booking flag false; the Actor is never called) \| `spelling_mismatch` (spelling check failed; the flag and the Actor are never called) \| `no_conversation` (platform sent no conversation id) \| `tool_error` |
+| `get_booking`        | `found` \| `not_found` \| `invalid` (booking ref outside the `TV-` base32 format; the spoken answer stays not_found) \| `tool_error`                                                                                                                                                 |
 
 ### Event `kv.write` (guest recorder)
 
+Every `kv.write` line carries the booking call's `conversation_id` (passed through the MCP layer, O3), null when the platform sent none.
+
 `outcome` `skipped_no_phone` at info: the caller is missing or not a phone number (a web call arrives with a SIP address), so the write is skipped. `kv_error` stays reserved for real write failures: missing HMAC key, unusable record, or a KV failure.
+
+### Event `actor.book`
+
+One line per booking call, like the read events below: `node` = "hotel", `outcome` says what happened, never `ok` for all (O2): `bad_payload` (warn; unparseable input, conversation id logs null), `invalid` (info; stay outside the policy window), `confirmed` (info; a new booking or an idempotent replay of the same stay), `duplicate` (info; same conversation id, a different stay), `unavailable` (info; no room of that type free on at least one night) or `actor_error` (error; the storage failed and the error is rethrown to the tool layer).
 
 ### Events `actor.availability` and `actor.get_booking`
 
