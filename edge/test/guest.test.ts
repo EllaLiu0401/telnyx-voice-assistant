@@ -1,10 +1,14 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   guestHmac,
   guestStatus,
+  makeGuestRecorder,
   normalizePhone,
   todayInSydney,
+  type GuestKvWriter,
+  type GuestRecord,
 } from "../src/guest";
+import { guestKey } from "../src/keys";
 
 describe("normalizePhone", () => {
   it("strips everything but the digits", () => {
@@ -95,5 +99,145 @@ describe("todayInSydney", () => {
     expect(todayInSydney(new Date("2026-07-01T02:00:00Z"))).toMatch(
       /^\d{4}-\d{2}-\d{2}$/,
     );
+  });
+});
+
+describe("makeGuestRecorder", () => {
+  const booking: GuestRecord = {
+    booking_ref: "TV-AB2C",
+    check_in: "2026-12-25",
+    check_out: "2026-12-27",
+  };
+
+  let stdoutLines: string[];
+  let stderrLines: string[];
+
+  beforeEach(() => {
+    stdoutLines = [];
+    stderrLines = [];
+    vi.spyOn(console, "log").mockImplementation((line) =>
+      stdoutLines.push(String(line)),
+    );
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      stderrLines.push(String(line)),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** A recorder over a capturing KV, pinned clock and the known test key. */
+  function recorder(kv: GuestKvWriter = { put: vi.fn(async () => {}) }) {
+    const remember = makeGuestRecorder({
+      kv,
+      getHmacKey: () => "unit-test-key",
+      now: () => new Date("2026-12-14T02:30:00Z"),
+    });
+    return { remember, put: kv.put };
+  }
+
+  it("writes the guest key, the JSON record and a check-out-plus-one-day TTL", async () => {
+    const { remember, put } = recorder();
+    await remember("+61 491 570 006", booking);
+    expect(put).toHaveBeenCalledWith(
+      guestKey(await guestHmac("61491570006", "unit-test-key")),
+      JSON.stringify(booking),
+      // 2026-12-14T02:30:00Z → 2026-12-28T00:00:00Z is 13d 21h 30m.
+      { expirationTtl: 1_200_600 },
+    );
+    const logged = JSON.parse(stdoutLines[0] as string) as Record<
+      string,
+      unknown
+    >;
+    expect(stdoutLines).toHaveLength(1);
+    expect(logged).toMatchObject({
+      level: "info",
+      event: "kv.write",
+      node: "guest",
+      outcome: "ok",
+    });
+  });
+
+  it("never writes a key when the phone is unusable, logging kv_error only", async () => {
+    const { remember, put } = recorder();
+    await expect(remember("12", booking)).resolves.toBeUndefined();
+    expect(put).not.toHaveBeenCalled();
+    const logged = JSON.parse(stderrLines[0] as string) as Record<
+      string,
+      unknown
+    >;
+    expect(stderrLines).toHaveLength(1);
+    expect(logged).toMatchObject({
+      level: "error",
+      event: "kv.write",
+      node: "guest",
+      outcome: "kv_error",
+      error: "invalid caller phone",
+    });
+  });
+
+  it("never writes a key when the HMAC secret is missing", async () => {
+    const kv = { put: vi.fn(async () => {}) };
+    const remember = makeGuestRecorder({
+      kv,
+      getHmacKey: () => undefined,
+      now: () => new Date("2026-12-14T02:30:00Z"),
+    });
+    await expect(remember("61491570006", booking)).resolves.toBeUndefined();
+    expect(kv.put).not.toHaveBeenCalled();
+    expect(JSON.parse(stderrLines[0] as string)).toMatchObject({
+      outcome: "kv_error",
+      error: "missing hmac key",
+    });
+  });
+
+  it("never writes an off-shape record", async () => {
+    const { remember, put } = recorder();
+    const broken = {
+      booking_ref: "TV-AB2C",
+      check_in: "2026-12-25",
+    } as never as GuestRecord;
+    await expect(remember("61491570006", broken)).resolves.toBeUndefined();
+    expect(put).not.toHaveBeenCalled();
+    expect(JSON.parse(stderrLines[0] as string)).toMatchObject({
+      outcome: "kv_error",
+      error: "invalid guest record",
+    });
+  });
+
+  it("swallows a KV failure, logging kv_error without phone or record", async () => {
+    const { remember } = recorder({
+      put: vi.fn(async (): Promise<unknown> => {
+        throw new Error("kv write failed");
+      }),
+    });
+    await expect(remember("+61 491 570 006", booking)).resolves.toBeUndefined();
+    const logged = JSON.parse(stderrLines[0] as string) as Record<
+      string,
+      unknown
+    >;
+    expect(stderrLines).toHaveLength(1);
+    expect(logged).toMatchObject({
+      level: "error",
+      event: "kv.write",
+      node: "guest",
+      outcome: "kv_error",
+      error: "Error: kv write failed",
+    });
+    expect(JSON.stringify(logged)).not.toContain("61491570006");
+    expect(JSON.stringify(logged)).not.toContain("TV-AB2C");
+  });
+
+  it("clamps the TTL to 60 seconds for an already past check-out", async () => {
+    const { remember, put } = recorder();
+    await remember("61491570006", {
+      ...booking,
+      check_in: "2026-12-12",
+      check_out: "2026-12-13",
+    });
+    expect(put).toHaveBeenCalledWith(expect.any(String), expect.any(String), {
+      expirationTtl: 60,
+    });
   });
 });
