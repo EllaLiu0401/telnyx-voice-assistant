@@ -110,12 +110,56 @@ describe("route table", () => {
     expect(response.status).toBe(413);
   });
 
-  it("answers 200 ok on GET /health", async () => {
-    const response = await appWithKey().fetch(
+  it("answers 200 ok on GET /health and /health/liveness without reading kv", async () => {
+    const calls: string[] = [];
+    const kv: AppDeps["kv"] = {
+      get: async (key) => {
+        calls.push(key);
+        throw new Error("kv must not be read on liveness probes");
+      },
+    };
+    const app = appWithKey(kv);
+    const health = await app.fetch(
       new Request("https://edge.example.com/health"),
     );
+    const liveness = await app.fetch(
+      new Request("https://edge.example.com/health/liveness"),
+    );
+    expect(health.status).toBe(200);
+    expect(await health.text()).toBe("ok");
+    expect(liveness.status).toBe(200);
+    expect(await liveness.text()).toBe("ok");
+    expect(calls).toHaveLength(0);
+  });
+
+  it("answers 200 {kv:ok} on GET /health/deep when kv answers", async () => {
+    const response = await appWithKey(kvReturning("true")).fetch(
+      new Request("https://edge.example.com/health/deep"),
+    );
     expect(response.status).toBe(200);
-    expect(await response.text()).toBe("ok");
+    expect(await response.json()).toEqual({ kv: "ok" });
+  });
+
+  it("answers 503 {kv:fail} on GET /health/deep when the kv read throws", async () => {
+    const kv: AppDeps["kv"] = {
+      get: async () => {
+        throw new Error("kv down");
+      },
+    };
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+    const response = await appWithKey(kv).fetch(
+      new Request("https://edge.example.com/health/deep"),
+    );
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ kv: "fail" });
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.event).toBe("health.deep");
+    expect(parsed.outcome).toBe("kv_error");
+    expect(parsed.error).toContain("kv down");
   });
 
   it("answers 501 on POST /mcp", async () => {

@@ -30,6 +30,8 @@ export interface AppDeps {
 type Route = {
   method: string;
   path: string;
+  /** Match path and everything below it; the liveness probe family shares one handler (AGENTS C3). */
+  subtree?: boolean;
   handler: (req: Request) => Promise<Response>;
 };
 
@@ -79,9 +81,18 @@ export function createApp(deps: AppDeps): {
       path: "/webhook/dynamic-vars",
       handler: (req) => handleDynamicVars(req, deps),
     },
+    // Exact route first: /health/deep must not fall into the /health subtree.
+    {
+      method: "GET",
+      path: "/health/deep",
+      handler: () => handleHealthDeep(deps),
+    },
+    // Liveness answers before any binding is read, so a broken KV cannot
+    // fail the platform's /health/liveness and /health/readiness probes (AGENTS A8).
     {
       method: "GET",
       path: "/health",
+      subtree: true,
       handler: async () => new Response("ok", { status: 200 }),
     },
     {
@@ -93,10 +104,13 @@ export function createApp(deps: AppDeps): {
 
   return {
     async fetch(req: Request): Promise<Response> {
+      const pathname = new URL(req.url).pathname;
       const route = routes.find(
         (candidate) =>
           candidate.method === req.method &&
-          candidate.path === new URL(req.url).pathname,
+          (candidate.path === pathname ||
+            (candidate.subtree === true &&
+              pathname.startsWith(candidate.path + "/"))),
       );
       if (!route) {
         return new Response("not found", { status: 404 });
@@ -104,6 +118,37 @@ export function createApp(deps: AppDeps): {
       return route.handler(req);
     },
   };
+}
+
+/**
+ * Readiness probe: one KV flag read under a short timeout; the Actor
+ * reachability check joins here in the next milestone step (AGENTS A8).
+ */
+async function handleHealthDeep(deps: AppDeps): Promise<Response> {
+  const startedAt = Date.now();
+  try {
+    await withTimeout(
+      deps.kv.get(FLAG_BOOKING_ENABLED, { type: "json" }),
+      2000,
+      "health.kv",
+    );
+    log("health.deep", {
+      level: "info",
+      node: "health",
+      outcome: "ok",
+      latency_ms: Date.now() - startedAt,
+    });
+    return Response.json({ kv: "ok" });
+  } catch (err) {
+    log("health.deep", {
+      level: "error",
+      node: "health",
+      outcome: "kv_error",
+      error: shortError(err),
+      latency_ms: Date.now() - startedAt,
+    });
+    return Response.json({ kv: "fail" }, { status: 503 });
+  }
 }
 
 /**
