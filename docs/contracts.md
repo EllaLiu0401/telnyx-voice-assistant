@@ -14,9 +14,9 @@ Source of truth for exact names and shapes. If code disagrees, stop and ask (AGE
 | Method | Path                    | Purpose                                                                                                                                                                                                 |
 | ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | POST   | `/webhook/dynamic-vars` | Dynamic-variables webhook; returns `{"dynamic_variables": {...}}`                                                                                                                                       |
-| POST   | `/mcp`                  | MCP server (streamable HTTP, stateless)                                                                                                                                                                 |
+| ANY    | `/mcp`                  | MCP server (streamable HTTP, stateless); the handler answers 405 for anything but POST, 401 without the bearer token                                                                                    |
 | GET    | `/health`               | Liveness check: always 200 `ok`, no I/O; answers `/health` and every `/health/<probe>` except `/health/deep` (the platform probes `/health/liveness` and `/health/readiness`). Unauthenticated, no data |
-| GET    | `/health/deep`          | Deep (readiness) check: reads KV `v1/flags/booking_enabled` under a 2000 ms timeout; 200 `{"kv":"ok"}` or 503 `{"kv":"fail"}`. Actor check to be added. Unauthenticated, no data                        |
+| GET    | `/health/deep`          | Deep (readiness) check: KV flag read and Actor `ping` in parallel, each under a 2000 ms timeout; 200 `{"kv":"ok","actor":"ok"}`, 503 as soon as either fails. Unauthenticated, no data                  |
 
 Deployed base URL: https://telnyxview-hotel-ac31a055-b.telnyxcompute.com (Telnyx Edge, function telnyxview-hotel).
 
@@ -26,6 +26,7 @@ Deployed base URL: https://telnyxview-hotel-ac31a055-b.telnyxcompute.com (Telnyx
 | ----------------- | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `booking_enabled` | "true" \| "false" \| "unknown"               | From KV `v1/flags/booking_enabled`                                                                                                                                                                                     |
 | `guest_status`    | "new" \| "booked" \| "in_house" \| "unknown" | `"in_house"` = today's date in Australia/Sydney is within `[check_in, check_out]` inclusive; `"booked"` = a guest index exists (an active or upcoming booking) but the guest is not in house; `"new"` = no guest index |
+| `today_sydney`    | `YYYY-MM-DD`                                 | Today's date in Australia/Sydney, from the server clock; never `"unknown"`, even on degraded paths                                                                                                                     |
 
 Assistant setting: `dynamic_variables_webhook_timeout_ms` = 8000.
 
