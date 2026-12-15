@@ -36,6 +36,6 @@ Split by rule: concurrent read-modify-write on one entity → Actor; read-heavy 
 
 ## Consequences
 
-- The only mutation in the system is `book()` (AGENTS B1); KV is never read-modify-write (B2).
+- The only mutation in the system is `book()` and the nightly alarm(), which only deletes past data (ADR-0008); KV is never read-modify-write (B2).
 - Any change to a stored shape bumps the key prefix and updates docs/contracts.md (B4).
 - A live race test (`scripts/race-book.ts`, results in `docs/evidence/`) is being added to confirm layer 1 against the real platform.

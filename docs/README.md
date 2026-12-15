@@ -20,6 +20,7 @@ One line per file: the question it answers. Root AGENTS.md holds the project rul
 | [decisions/0003-deterministic-routing-with-variable-comparison-edges.md](decisions/0003-deterministic-routing-with-variable-comparison-edges.md) | How is routing kept deterministic, and where do safety rules live?                               |
 | [decisions/0004-assistant-configuration-as-code.md](decisions/0004-assistant-configuration-as-code.md)                                           | Why are the assistant and workflow JSON files pushed by script instead of clicked in the Portal? |
 | [decisions/0005-one-edge-function-for-webhook-and-mcp.md](decisions/0005-one-edge-function-for-webhook-and-mcp.md)                               | Why one Edge function for the webhook and the MCP server, and how is MCP protected?              |
+| [decisions/0008-nightly-audit-alarm.md](decisions/0008-nightly-audit-alarm.md)                                                                   | How long are bookings kept after checkout, and what deletes them? (ADR-0008)                     |
 
 ## Testing & evidence
 
