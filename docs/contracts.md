@@ -43,12 +43,14 @@ Assistant setting: `dynamic_variables_webhook_timeout_ms` = 8000.
 
 | Method                     | Args                                                                   | Returns / result                                                                                              | Notes                                                                                          |
 | -------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `availability`             | `check_in, check_out, room_type?`                                      | `ok` with one row (`room_type`, `available`, `price_per_night`, `total`) per requested type, or `invalid`     | read-only; `invalid` on bad input or a stay outside the policy window                          |
-| `getBooking`               | `booking_ref, guest_last_name`                                         | `found` with `booking_ref`, `room_type`, `check_in`, `check_out`, or `not_found`                              | read-only; requires both; a wrong surname answers the same `not_found` as an unknown ref       |
+| `availability`             | `check_in, check_out, room_type?, conversation_id?`                    | `ok` with one row (`room_type`, `available`, `price_per_night`, `total`) per requested type, or `invalid`     | read-only; `invalid` on bad input or a stay outside the policy window                          |
+| `getBooking`               | `booking_ref, guest_last_name, conversation_id?`                       | `found` with `booking_ref`, `room_type`, `check_in`, `check_out`, or `not_found`                              | read-only; requires both; a wrong surname answers the same `not_found` as an unknown ref       |
 | `book` (the only mutation) | `{ conversation_id, room_type, check_in, check_out, guest_last_name }` | `{ status: "confirmed" \| "duplicate", booking_ref }`, `{ status: "unavailable" }` or `{ status: "invalid" }` | check inventory, decrement, write booking and write idempotency key all inside this one method |
 | `ping`                     | none                                                                   | `"ok"`                                                                                                        | cheap Actor reachability probe for `/health`                                                   |
 
-Inventory: 3 room types × 2 rooms per night × next 30 nights, initialised from constants on first access.
+The optional `conversation_id` on `availability` and `getBooking` is trace-only: the platform's `_meta` id the MCP tool passes along so the actor line can be tied to its `mcp.tool` line. It never authorizes anything (AGENTS.md A5).
+
+Inventory: 3 room types × 2 rooms per night. Nothing is initialised on first access: free rooms are computed on every read as the constant room count minus the nights recorded as sold, within the rolling window below.
 
 Bookable nights: `check_in` today (Australia/Sydney) or later, `check_in < check_out`, and `check_out` no more than 30 days after today; both `availability` and `book` answer `invalid` outside that window.
 
@@ -57,6 +59,8 @@ Bookable nights: `check_in` today (Australia/Sydney) or later, `check_in < check
 Actor state: one object under storage key `v1/state` — night counters keyed `date|roomType`, bookings by ref, and a `conversation_id` → ref index. Each `book` does exactly one `put` of the whole state, so counters, booking and idempotency key land together or not at all.
 
 Booking ref: `TV-` + 4 random characters from `ABCDEFGHIJKLMNOPQRSTUVWXYZ234567` (uppercase base32, no lookalikes); up to 5 picks against existing refs, and if every pick collides `book` fails with `booking_ref_exhausted`.
+
+Client-side budgets on every Actor call the Edge app makes (code constants in `edge/src/index.ts`, AGENTS.md C2): `availability` and `getBooking` run under `ACTOR_READ_TIMEOUT_MS` = 3000 ms, `book` under `ACTOR_BOOK_TIMEOUT_MS` = 5000 ms. A timed-out call becomes a `tool_error` result; a `book` timeout answers an error text telling the assistant to call `book_room` once more with the same details — safe because `book` is idempotent per conversation id.
 
 ## Room types (code constants, AUD per night)
 
@@ -74,16 +78,17 @@ Booking ref: `TV-` + 4 random characters from `ABCDEFGHIJKLMNOPQRSTUVWXYZ234567`
 
 Format: `TV-` + 4 uppercase base32 characters.
 
-## MCP tools (MVP)
+## MCP tools
 
-| Tool                 | Args                                              | Notes                                                        |
-| -------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
-| `check_availability` | `check_in, check_out, room_type?`                 | reads `availability`                                         |
-| `book_room`          | `room_type, check_in, check_out, guest_last_name` | calls `book`                                                 |
-| `get_booking`        | `booking_ref, guest_last_name`                    | requires both; never trust model-supplied IDs (AGENTS.md A5) |
-| `add_request`        | later (M5)                                        | in-house guest requests; not in MVP                          |
+| Tool                 | Args                                              | Notes                                                                                                                                                                                                                                                                                                 |
+| -------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_availability` | `check_in, check_out, room_type?`                 | reads `availability`                                                                                                                                                                                                                                                                                  |
+| `book_room`          | `room_type, check_in, check_out, guest_last_name` | reads `v1/flags/booking_enabled` (2500 ms budget) before anything else: `false` → no Actor call and the reply "New bookings are paused today. I can still look up an existing booking." (`paused` on the `mcp.tool` line); `true` or `unknown` (KV failed, fail open like the webhook) → calls `book` |
+| `get_booking`        | `booking_ref, guest_last_name`                    | requires both; never trust model-supplied IDs (AGENTS.md A5)                                                                                                                                                                                                                                          |
 
-Conversation id comes from `params._meta.telnyx_conversation_id`.
+No other tool exists. In-house guest requests have no tool: the workflow's in_house prompt sends them to reception (dial 0 from the room phone).
+
+Conversation id comes from `params._meta.telnyx_conversation_id`; the caller, used only for the guest KV index, from `params._meta.caller`.
 
 ## Secrets (names only)
 
@@ -97,40 +102,49 @@ Stored in `telnyx-edge secrets` / Telnyx integration secrets; never in code or l
 
 ## Log
 
-One JSON line per hop with exactly the 9 fields (AGENTS.md C4): `ts`, `level`, `event`, `conversation_id`, `caller_masked`, `node`, `outcome`, `latency_ms`, `error`.
+One JSON line per hop with exactly the 11 fields (AGENTS.md C4 names the original 9): `ts`, `level`, `event`, `conversation_id`, `caller_masked`, `node`, `outcome`, `latency_ms`, `error`, `booking_enabled`, `guest_status`. The last two carry the just-computed webhook variables on the `webhook.dynamic_vars` ok/missing_ids lines — including values that degraded to `"unknown"` — and are null everywhere else; lines answered before anything was computed (bad signature, bad payload, degraded default) log null. The raw phone never appears; the caller rides only in `caller_masked`.
 
-`outcome` ∈ ok \| degraded_default \| bad_signature \| bad_payload \| unauthorized \| actor_error \| kv_error \| tool_error \| skipped_no_phone \| available \| unavailable \| invalid \| confirmed \| duplicate \| no_conversation \| found \| not_found.
+`outcome` ∈ ok \| degraded_default \| bad_signature \| bad_payload \| unauthorized \| actor_error \| kv_error \| tool_error \| skipped_no_phone \| available \| unavailable \| invalid \| confirmed \| duplicate \| paused \| no_conversation \| found \| not_found.
 
 ### Event `mcp.tool`
 
 One line per MCP tool call, in addition to the request's `mcp.request` line (I-5). `node` = the tool name, `outcome` = the result from a small fixed set; `no_conversation` and `tool_error` log at error level, everything else at info. The line never carries a surname, phone number or booking reference.
 
-| Tool (`node`)        | `outcome`                                                                                                                                                  |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `check_availability` | `available` (a requested room type is free) \| `unavailable` (every requested type sold out) \| `invalid` (stay outside the policy window) \| `tool_error` |
-| `book_room`          | `confirmed` \| `duplicate` \| `unavailable` \| `invalid` \| `no_conversation` (platform sent no conversation id) \| `tool_error`                           |
-| `get_booking`        | `found` \| `not_found` \| `invalid` (booking ref outside the `TV-` base32 format; the spoken answer stays not_found) \| `tool_error`                       |
+| Tool (`node`)        | `outcome`                                                                                                                                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_availability` | `available` (a requested room type is free) \| `unavailable` (every requested type sold out) \| `invalid` (stay outside the policy window) \| `tool_error`                                   |
+| `book_room`          | `confirmed` \| `duplicate` \| `unavailable` \| `invalid` \| `paused` (booking flag false; the Actor is never called) \| `no_conversation` (platform sent no conversation id) \| `tool_error` |
+| `get_booking`        | `found` \| `not_found` \| `invalid` (booking ref outside the `TV-` base32 format; the spoken answer stays not_found) \| `tool_error`                                                         |
 
 ### Event `kv.write` (guest recorder)
 
 `outcome` `skipped_no_phone` at info: the caller is missing or not a phone number (a web call arrives with a SIP address), so the write is skipped. `kv_error` stays reserved for real write failures: missing HMAC key, unusable record, or a KV failure.
 
-## Workflow (target shape)
+### Events `actor.availability` and `actor.get_booking`
 
-| From                  | Edge / condition                                       | To                                                        |
-| --------------------- | ------------------------------------------------------ | --------------------------------------------------------- |
-| call start            | —                                                      | speak greeting node (AI assistant + call may be recorded) |
-| speak greeting        | expression: `guest_status == "in_house"`               | prompt in_house                                           |
-| speak greeting        | `default`                                              | prompt intent                                             |
-| prompt intent         | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
-| prompt intent         | LLM                                                    | prompt lookup                                             |
-| prompt intent         | expression: `booking_enabled == "false"`               | prompt booking_paused                                     |
-| prompt intent         | LLM                                                    | prompt booking                                            |
-| prompt booking        | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
-| prompt booking        | LLM                                                    | prompt intent                                             |
-| prompt lookup         | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
-| prompt lookup         | LLM                                                    | prompt intent                                             |
-| prompt in_house       | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
-| prompt booking_paused | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
-| prompt booking_paused | LLM                                                    | prompt lookup                                             |
-| speak wrap_up         | `default`                                              | tool hangup                                               |
+One line per read Actor call, mirroring `actor.book`: `node` = "hotel", `outcome` = `bad_payload` (warn; unparseable input), `invalid` (info; `availability` stay outside the policy window), `ok` (info; `availability` answered, or `getBooking` found), `not_found` (info; `getBooking` — a missing ref or wrong surname) or `actor_error` (error; the storage failed and the error is rethrown to the tool layer). Both log the input's optional `conversation_id` for Function → MCP → Actor tracing; null when the caller sent none, and only a parsed id is ever logged.
+
+## Workflow
+
+The pushed conversation flow (assistant/assistant.json): 8 nodes — speak `greeting` (AI assistant + call may be recorded), prompt `intent`, prompt `booking_paused`, prompt `in_house`, prompt `booking`, prompt `lookup`, speak `wrap_up`, tool `hangup` (the shared hangup tool).
+
+| From                  | Edge / condition                                                          | To                    |
+| --------------------- | ------------------------------------------------------------------------- | --------------------- |
+| speak greeting        | expression: `guest_status == "in_house"`                                  | prompt in_house       |
+| speak greeting        | `default`                                                                 | prompt intent         |
+| prompt intent         | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
+| prompt intent         | LLM: "The caller wants to check an existing booking."                     | prompt lookup         |
+| prompt intent         | expression: `booking_enabled == "false"`                                  | prompt booking_paused |
+| prompt intent         | LLM: "The caller wants to book a new room or check room availability."    | prompt booking        |
+| prompt in_house       | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
+| prompt in_house       | LLM: "The caller wants to make a new booking."                            | prompt booking        |
+| prompt in_house       | LLM: "The caller asks about an existing booking."                         | prompt lookup         |
+| prompt booking        | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
+| prompt booking        | LLM: "The caller has a different request that is not about this booking." | prompt intent         |
+| prompt lookup         | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
+| prompt lookup         | LLM: "The caller has a different request that is not about this booking." | prompt intent         |
+| prompt booking_paused | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
+| prompt booking_paused | LLM: "The caller wants to check an existing booking."                     | prompt lookup         |
+| speak wrap_up         | `default`                                                                 | tool hangup           |
+
+Conditioned edges are checked in array order (docs/platform-shapes.md), so on prompt intent the duration cap outranks the LLM edges and `booking_enabled == "false"` outranks booking.
