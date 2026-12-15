@@ -6,7 +6,7 @@ afterEach(() => {
 });
 
 describe("log", () => {
-  it("prints exactly the 9 schema keys, in order", () => {
+  it("prints exactly the 11 schema keys, in order", () => {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line) => lines.push(line));
 
@@ -22,6 +22,8 @@ describe("log", () => {
       "outcome",
       "latency_ms",
       "error",
+      "booking_enabled",
+      "guest_status",
     ]);
   });
 
@@ -40,6 +42,23 @@ describe("log", () => {
     expect(parsed.outcome).toBeNull();
     expect(parsed.latency_ms).toBeNull();
     expect(parsed.error).toBeNull();
+    expect(parsed.booking_enabled).toBeNull();
+    expect(parsed.guest_status).toBeNull();
+  });
+
+  it("carries the computed webhook variables when given", () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line) => lines.push(line));
+
+    log("webhook.dynamic_vars", {
+      outcome: "ok",
+      booking_enabled: "false",
+      guest_status: "in_house",
+    });
+
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.booking_enabled).toBe("false");
+    expect(parsed.guest_status).toBe("in_house");
   });
 
   it("carries every supplied field", () => {
@@ -62,7 +81,7 @@ describe("log", () => {
     expect(parsed.latency_ms).toBe(12);
   });
 
-  it("accepts the per-tool result labels on an mcp.tool line, still 9 fields", () => {
+  it("accepts the per-tool result labels on an mcp.tool line, 11 fields", () => {
     const lines: string[] = [];
     vi.spyOn(console, "log").mockImplementation((line) => lines.push(line));
 
@@ -74,7 +93,7 @@ describe("log", () => {
     });
 
     const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
-    expect(Object.keys(parsed)).toHaveLength(9);
+    expect(Object.keys(parsed)).toHaveLength(11);
     expect(parsed).toMatchObject({
       level: "info",
       event: "mcp.tool",

@@ -17,6 +17,7 @@ export type Outcome =
   | "invalid"
   | "confirmed"
   | "duplicate"
+  | "paused"
   | "no_conversation"
   | "found"
   | "not_found"
@@ -38,10 +39,23 @@ export interface LogFields {
   outcome: Outcome | null;
   latency_ms: number | null;
   error: string | null;
+  /**
+   * The booking switch as computed for the response, carried on
+   * webhook.dynamic_vars lines; null on every other event and on lines the
+   * handler answered before computing anything (docs/contracts.md, Log).
+   */
+  booking_enabled: "true" | "false" | "unknown" | null;
+  /**
+   * The guest classification as computed for the response; null on every
+   * other event and on lines the handler answered before computing anything.
+   * The raw phone number never reaches this schema, only caller_masked.
+   */
+  guest_status: "new" | "booked" | "in_house" | "unknown" | null;
 }
 
 /**
- * Print exactly one JSON line with the 9 fields from AGENTS.md C4, in schema order.
+ * Print exactly one JSON line with the schema fields from AGENTS.md C4 plus
+ * the two webhook-only variables, in schema order.
  */
 export function log(event: string, fields: Partial<LogFields> = {}): void {
   const entry = {
@@ -54,6 +68,8 @@ export function log(event: string, fields: Partial<LogFields> = {}): void {
     outcome: fields.outcome ?? null,
     latency_ms: fields.latency_ms ?? null,
     error: fields.error ?? null,
+    booking_enabled: fields.booking_enabled ?? null,
+    guest_status: fields.guest_status ?? null,
   };
   const line = JSON.stringify(entry);
   // Warnings and errors go to stderr so they can be filtered apart from normal traffic.
