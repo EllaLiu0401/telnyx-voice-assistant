@@ -99,15 +99,38 @@ Stored in `telnyx-edge secrets` / Telnyx integration secrets; never in code or l
 
 One JSON line per hop with exactly the 9 fields (AGENTS.md C4): `ts`, `level`, `event`, `conversation_id`, `caller_masked`, `node`, `outcome`, `latency_ms`, `error`.
 
-`outcome` ∈ ok \| degraded_default \| bad_signature \| bad_payload \| unauthorized \| actor_error \| kv_error \| tool_error.
+`outcome` ∈ ok \| degraded_default \| bad_signature \| bad_payload \| unauthorized \| actor_error \| kv_error \| tool_error \| skipped_no_phone \| available \| unavailable \| invalid \| confirmed \| duplicate \| no_conversation \| found \| not_found.
+
+### Event `mcp.tool`
+
+One line per MCP tool call, in addition to the request's `mcp.request` line (I-5). `node` = the tool name, `outcome` = the result from a small fixed set; `no_conversation` and `tool_error` log at error level, everything else at info. The line never carries a surname, phone number or booking reference.
+
+| Tool (`node`)        | `outcome`                                                                                                                                                  |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `check_availability` | `available` (a requested room type is free) \| `unavailable` (every requested type sold out) \| `invalid` (stay outside the policy window) \| `tool_error` |
+| `book_room`          | `confirmed` \| `duplicate` \| `unavailable` \| `invalid` \| `no_conversation` (platform sent no conversation id) \| `tool_error`                           |
+| `get_booking`        | `found` \| `not_found` \| `invalid` (booking ref outside the `TV-` base32 format; the spoken answer stays not_found) \| `tool_error`                       |
+
+### Event `kv.write` (guest recorder)
+
+`outcome` `skipped_no_phone` at info: the caller is missing or not a phone number (a web call arrives with a SIP address), so the write is skipped. `kv_error` stays reserved for real write failures: missing HMAC key, unusable record, or a KV failure.
 
 ## Workflow (target shape)
 
-| From            | Edge / condition                            | To                                                        |
-| --------------- | ------------------------------------------- | --------------------------------------------------------- |
-| call start      | —                                           | speak greeting node (AI assistant + call may be recorded) |
-| speak greeting  | variable edge: `booking_enabled == "false"` | speak node: "booking paused, we will call back"           |
-| speak greeting  | variable edge: `guest_status == "in_house"` | in-house requests node                                    |
-| speak greeting  | `default` edge: otherwise                   | intent prompt node                                        |
-| intent prompt   | LLM edges                                   | booking / lookup nodes                                    |
-| any active node | `telnyx_conversation_duration_secs >= 300`  | wrap-up node                                              |
+| From                  | Edge / condition                                       | To                                                        |
+| --------------------- | ------------------------------------------------------ | --------------------------------------------------------- |
+| call start            | —                                                      | speak greeting node (AI assistant + call may be recorded) |
+| speak greeting        | expression: `guest_status == "in_house"`               | prompt in_house                                           |
+| speak greeting        | `default`                                              | prompt intent                                             |
+| prompt intent         | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
+| prompt intent         | LLM                                                    | prompt lookup                                             |
+| prompt intent         | expression: `booking_enabled == "false"`               | prompt booking_paused                                     |
+| prompt intent         | LLM                                                    | prompt booking                                            |
+| prompt booking        | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
+| prompt booking        | LLM                                                    | prompt intent                                             |
+| prompt lookup         | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
+| prompt lookup         | LLM                                                    | prompt intent                                             |
+| prompt in_house       | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
+| prompt booking_paused | expression: `telnyx_conversation_duration_secs >= 300` | speak wrap_up                                             |
+| prompt booking_paused | LLM                                                    | prompt lookup                                             |
+| speak wrap_up         | `default`                                              | tool hangup                                               |

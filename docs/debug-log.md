@@ -75,3 +75,43 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Evidence: Telnyx stateful-actors namespace docs restrict instance names to [A-Za-z0-9._-]; "/" is not in that set, and idFromName performs no validation that would surface the mistake.
 - Fix: HOTEL_ACTOR_NAME is now `v1.hotel.sydney` (dots keep the v1 versioning), and keys.test.ts checks actor names against [A-Za-z0-9._-] separately from the KV-key pattern.
 - Guardrail: actor instance names use only [A-Za-z0-9._-]; never spell an actor name with a KV-style "/" path.
+
+### 2026-12-15 — Hangup tool creation failed with 10015 because SDK type omits `hangup`
+
+- Date: 2026-12-15
+- Symptom: `npm run push:assistant` failed with 400 `{"code":"10015","detail":"Tool must have a hangup if type is a 'hangup'"}` when creating the shared hangup tool.
+- Signal (log line / metric): the push script's error body — `10015` on `telnyx.ai.tools.create({ display_name: "telnyxview-hangup", type: "hangup" })`.
+- Hypothesis: the API requires a `hangup` description object on creation, but `ToolCreateParams` in the SDK does not include a `hangup` field (`HangupToolParams` exists in `assistants.d.ts` but is not wired into the tool-create param).
+- Evidence: the SDK type for `ToolCreateParams` has `display_name`, `type`, `client_side_tool` and `function` only; calling without `hangup` reproduces 10015 every time.
+- Fix: `buildHangupToolPayload()` returns the full payload including `hangup: { description: "..." }` and is cast to `ToolCreateParams` before passing to `telnyx.ai.tools.create()` with a one-line comment explaining the SDK gap.
+- Guardrail: `test/push-assistant.test.ts` asserts that `buildHangupToolPayload().hangup.description` is present; a future SDK fix that adds the field will not break the cast.
+
+### 2026-12-15 — MCP server list pagination threw because API shape disagrees with SDK
+
+- Date: 2026-12-15
+- Symptom: `npm run push:assistant` threw `page.getPaginatedItems is not a function or its return value is not iterable` at `resolveMcpServerId`.
+- Signal (log line / metric): the push script's stack trace — the `for await` over `telnyx.ai.mcpServers.list()` failed before any update/create call.
+- Hypothesis: the live `GET /v2/ai/mcp_servers` response wraps the list in `{ data: [...], meta: {...} }`, but the SDK's `DefaultFlatPaginationTopLevelArray` expects a top-level array, so the paginator cannot iterate.
+- Evidence: read the live API with `curl` and confirmed `{ data: [...] }`; the SDK `.list()` signature returns a `PagePromise` that assumes an array shape.
+- Fix: `resolveMcpServerId` now calls `telnyx.get<unknown>("/ai/mcp_servers")` directly and passes the raw response through `extractMcpServers()`, which accepts both a top-level array and `{ data: [...] }` and returns `[]` for anything else. `extractId()` handles both bare and `{ data: {...} }` create/update responses.
+- Guardrail: `test/push-assistant.test.ts` covers `extractMcpServers` (array, wrapped, unexpected shape) and `extractId` (bare, wrapped, missing); any regression in SDK pagination breakage is caught by the script tests, and the shape guards mean a future SDK fix will not crash the script.
+
+### 2026-12-15 — I-3: web-call SIP callers were logged as KV errors
+
+- Date: 2026-12-15
+- Symptom: every confirmed booking made from a web call logged {"event":"kv.write","node":"guest","outcome":"kv_error","error":"invalid caller phone"} at error level, indistinguishable from real KV failures.
+- Signal (log line / metric): the same `kv_error` + "invalid caller phone" line on every web-call booking in live testing, while the bookings themselves succeeded.
+- Hypothesis: a web call's `_meta.caller` is a SIP address, not a phone number; normalizePhone correctly rejects it (< 8 digits), but the recorder classified the expectedly skipped write as a KV failure at error level.
+- Evidence: live web-call tests (finding I-3); edge/src/guest.ts wrote `{"level":"error","outcome":"kv_error","error":"invalid caller phone"}` on the null-phone path.
+- Fix: a missing or non-phone caller skips the write and logs outcome `skipped_no_phone` at info (edge/src/guest.ts); real write failures still log `kv_error` at error.
+- Guardrail: `kv_error` is only for failed KV operations; an input-shape skip logs its own outcome at info (docs/contracts.md, Log).
+
+### 2026-12-15 — I-5: MCP logs could not tell "booking not found" from "booking confirmed"
+
+- Date: 2026-12-15
+- Symptom: every MCP request logged only its `mcp.request` line, so a not-found lookup and a confirmed booking looked identical in `telnyx-edge logs`.
+- Signal (log line / metric): {"event":"mcp.request","outcome":"ok"} repeated unchanged for both a `get_booking` not_found and a `book_room` confirmed during live testing.
+- Hypothesis: the only MCP log line was per request, so per-tool outcomes never reached the logs.
+- Evidence: live web-call tests (finding I-5); edge/src/mcp.ts logged exactly one line per request, and the SDK answers zod-invalid tool args before handlers run, so the handler is the only vantage point for per-tool results.
+- Fix: one `mcp.tool` line per tool call — node = tool name, outcome = a fixed per-tool result set (docs/contracts.md, Log) — alongside the unchanged `mcp.request` line; no surname, phone number or booking reference in the line.
+- Guardrail: per-tool outcomes come only from the fixed sets in docs/contracts.md and the `Outcome` union; a new label must be added to both before it can be logged.
