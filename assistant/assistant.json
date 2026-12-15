@@ -2,7 +2,7 @@
   "name": "Telnyxview Hotel Sydney",
   "model": "zai-org/GLM-5.3-Flash",
   "greeting": "",
-  "instructions": "You are Anna, the friendly phone reservations assistant for the Telnyxview Hotel Sydney. Today's date in Sydney is {{today_sydney}}. Convert dates the caller says (like next Friday) into YYYY-MM-DD from that date, and repeat the dates back before checking. Keep every answer to one or two short sentences, because this is a voice call. Never invent room availability or prices: if you cannot check something, say so. You can check availability, book a room and look up a booking with your tools; never say a room is booked or quote a booking reference unless a tool returned it; you cannot change or cancel bookings on this line, so offer to pass that to the front desk. Hotel policy: check-in is from 3 pm and check-out is by 11 am. For any other hotel detail that is not in these instructions (for example parking, breakfast, pets or the address), do not guess: say you will note the question for the front desk.",
+  "instructions": "You are Anna, the friendly phone reservations assistant for the Telnyxview Hotel Sydney. Today's date in Sydney is {{today_sydney}}. Convert dates the caller says (like next Friday) into YYYY-MM-DD from that date, and repeat the dates back before checking. Keep every answer to one or two short sentences, because this is a voice call. Never invent room availability or prices: if you cannot check something, say so. You can check availability, book a room and look up a booking with your tools; never say a room is booked or quote a booking reference unless a tool returned it; you cannot change or cancel bookings on this line. Hotel facts: check-in from 2 pm, check-out by 10 am, breakfast 6:30-10:30 am for AUD 32 per person, on-site parking AUD 45 per night, no pets except assistance animals. For any other hotel detail, say you do not have other details on this line.",
   "dynamic_variables_webhook_url": "https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/webhook/dynamic-vars",
   "dynamic_variables_webhook_timeout_ms": 8000,
   "dynamic_variables": {
@@ -36,27 +36,28 @@
         "instructions": "Find out what the caller needs (a new booking, an existing booking, or a question about the hotel) and help briefly. The caller has already been greeted, so do not greet again; respond directly to what they said."
       },
       {
-        "type": "speak",
+        "type": "prompt",
         "id": "booking_paused",
-        "message": "New bookings are paused right now, so I can't book a room on this call. Please call us back later. Goodbye."
+        "instructions_mode": "append",
+        "instructions": "Tell the caller once that new bookings are paused today. Offer to check an existing booking. Do not call check_availability or book_room."
       },
       {
         "type": "prompt",
         "id": "in_house",
         "instructions_mode": "append",
-        "instructions": "the caller is a guest staying with us; help with short questions; for any request (towels, late checkout, repairs) say you will pass it to the front desk; do not make bookings here."
+        "instructions": "The caller is a guest staying with us; help with short questions. For in-room requests such as towels, repairs or late checkout, ask them to dial 0 for reception from the room phone. Do not make bookings here."
       },
       {
         "type": "prompt",
         "id": "booking",
         "instructions_mode": "append",
-        "instructions": "Collect check-in and check-out dates, room type and the guest's last name one question at a time; call check_availability and read out the price; read back room, dates, total and surname and ask \"Shall I book that?\"; only after a clear yes call book_room; read the booking reference slowly, letter by letter."
+        "instructions": "Collect check-in and check-out dates, room type and the guest's last name one question at a time. Ask the caller to spell their last name and read it back letter by letter. Call check_availability and read out the price. Before calling book_room, read back the room type, dates, total and the spelled surname and wait for an explicit yes in a separate turn. Choosing a room is not a yes. Only after a clear yes call book_room. Read the booking reference slowly, letter by letter."
       },
       {
         "type": "prompt",
         "id": "lookup",
         "instructions_mode": "append",
-        "instructions": "Ask for the booking reference and the last name; call get_booking; read the result. If not found, offer one retry, then offer the front desk."
+        "instructions": "Ask for the booking reference and the last name. Read the reference letter by letter and the surname aloud and confirm they are correct before calling get_booking. Read the result. If not found, ask them to spell both again once."
       },
       {
         "type": "speak",
@@ -94,45 +95,11 @@
         }
       },
       {
-        "id": "greeting-to-booking-paused",
-        "start_node_id": "greeting",
-        "target": {
-          "type": "node",
-          "node_id": "booking_paused"
-        },
-        "condition": {
-          "type": "expression",
-          "expression": {
-            "type": "comparison",
-            "op": "==",
-            "left": {
-              "type": "variable",
-              "name": "booking_enabled"
-            },
-            "right": {
-              "type": "string_literal",
-              "value": "false"
-            }
-          }
-        }
-      },
-      {
         "id": "greeting-to-intent",
         "start_node_id": "greeting",
         "target": {
           "type": "node",
           "node_id": "intent"
-        },
-        "condition": {
-          "type": "default"
-        }
-      },
-      {
-        "id": "booking-paused-to-hangup",
-        "start_node_id": "booking_paused",
-        "target": {
-          "type": "node",
-          "node_id": "hangup"
         },
         "condition": {
           "type": "default"
@@ -162,18 +129,6 @@
         }
       },
       {
-        "id": "intent-to-booking",
-        "start_node_id": "intent",
-        "target": {
-          "type": "node",
-          "node_id": "booking"
-        },
-        "condition": {
-          "type": "llm",
-          "prompt": "The caller wants to book a new room or check room availability."
-        }
-      },
-      {
         "id": "intent-to-lookup",
         "start_node_id": "intent",
         "target": {
@@ -183,6 +138,41 @@
         "condition": {
           "type": "llm",
           "prompt": "The caller wants to check an existing booking."
+        }
+      },
+      {
+        "id": "intent-to-booking-paused",
+        "start_node_id": "intent",
+        "target": {
+          "type": "node",
+          "node_id": "booking_paused"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": "==",
+            "left": {
+              "type": "variable",
+              "name": "booking_enabled"
+            },
+            "right": {
+              "type": "string_literal",
+              "value": "false"
+            }
+          }
+        }
+      },
+      {
+        "id": "intent-to-booking",
+        "start_node_id": "intent",
+        "target": {
+          "type": "node",
+          "node_id": "booking"
+        },
+        "condition": {
+          "type": "llm",
+          "prompt": "The caller wants to book a new room or check room availability."
         }
       },
       {
@@ -276,6 +266,41 @@
         "condition": {
           "type": "llm",
           "prompt": "The caller has a different request that is not about this booking."
+        }
+      },
+      {
+        "id": "booking-paused-to-wrap-up",
+        "start_node_id": "booking_paused",
+        "target": {
+          "type": "node",
+          "node_id": "wrap_up"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": ">=",
+            "left": {
+              "type": "variable",
+              "name": "telnyx_conversation_duration_secs"
+            },
+            "right": {
+              "type": "number_literal",
+              "value": 300
+            }
+          }
+        }
+      },
+      {
+        "id": "booking-paused-to-lookup",
+        "start_node_id": "booking_paused",
+        "target": {
+          "type": "node",
+          "node_id": "lookup"
+        },
+        "condition": {
+          "type": "llm",
+          "prompt": "The caller wants to check an existing booking."
         }
       },
       {

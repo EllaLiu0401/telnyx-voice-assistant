@@ -7,8 +7,11 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("../scripts/lib/telnyx", () => ({ telnyx: {} }));
 
 import {
+  buildHangupToolPayload,
   buildMcpServerPayload,
   buildMcpServerUrl,
+  extractId,
+  extractMcpServers,
   findExistingAssistant,
   findExistingMcpServer,
   loadAssistantConfig,
@@ -93,7 +96,7 @@ describe("loadAssistantConfig", () => {
 });
 
 describe("conversation_flow structure", () => {
-  it("has greeting edges in the order in_house, booking_paused, then default", () => {
+  it("has greeting edges in the order in_house, then default", () => {
     const config = loadAssistantConfig(assistantJsonPath);
     const edges = (config.conversation_flow.edges ?? []) as Array<
       Record<string, unknown>
@@ -101,7 +104,7 @@ describe("conversation_flow structure", () => {
     const greetingEdges = edges.filter(
       (e) => (e as { start_node_id: string }).start_node_id === "greeting",
     );
-    expect(greetingEdges).toHaveLength(3);
+    expect(greetingEdges).toHaveLength(2);
 
     const firstCondition = (
       greetingEdges[0] as { condition: Record<string, unknown> }
@@ -133,37 +136,16 @@ describe("conversation_flow structure", () => {
     const secondCondition = (
       greetingEdges[1] as { condition: Record<string, unknown> }
     ).condition;
-    expect(secondCondition.type).toBe("expression");
-    expect((secondCondition.expression as Record<string, unknown>).op).toBe(
-      "==",
-    );
-    expect(
-      (
-        (secondCondition.expression as Record<string, unknown>).left as Record<
-          string,
-          unknown
-        >
-      ).name,
-    ).toBe("booking_enabled");
-    expect(
-      (
-        (secondCondition.expression as Record<string, unknown>).right as Record<
-          string,
-          unknown
-        >
-      ).value,
-    ).toBe("false");
+    expect(secondCondition.type).toBe("default");
     expect(
       (greetingEdges[1] as { target: Record<string, unknown> }).target.node_id,
-    ).toBe("booking_paused");
-
-    const thirdCondition = (
-      greetingEdges[2] as { condition: Record<string, unknown> }
-    ).condition;
-    expect(thirdCondition.type).toBe("default");
-    expect(
-      (greetingEdges[2] as { target: Record<string, unknown> }).target.node_id,
     ).toBe("intent");
+  });
+
+  it("has 14 edges total", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const edges = config.conversation_flow.edges ?? [];
+    expect(edges).toHaveLength(14);
   });
 
   it("has exactly one default edge on every speak node with outgoing edges", () => {
@@ -253,6 +235,19 @@ describe("conversation_flow structure", () => {
     );
   });
 
+  it("has booking_paused as a prompt node", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const nodes = config.conversation_flow.nodes as Array<
+      Record<string, unknown> & { id: string; type: string }
+    >;
+    const paused = nodes.find((n) => n.id === "booking_paused");
+    expect(paused).toBeDefined();
+    expect(paused?.type).toBe("prompt");
+    expect((paused as Record<string, unknown>).instructions_mode).toBe(
+      "append",
+    );
+  });
+
   it("has LLM edges from intent to booking and lookup", () => {
     const config = loadAssistantConfig(assistantJsonPath);
     const edges = (config.conversation_flow.edges ?? []) as Array<
@@ -280,6 +275,80 @@ describe("conversation_flow structure", () => {
     );
     expect(intentToLookup).toBeDefined();
     expect(intentToLookup?.condition.prompt).toBe(
+      "The caller wants to check an existing booking.",
+    );
+  });
+
+  it("has intent edges in order: wrap_up, lookup, booking_paused, booking", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        start_node_id: string;
+        target: { node_id: string };
+        condition: {
+          type: string;
+          prompt?: string;
+          expression?: Record<string, unknown>;
+        };
+      }
+    >;
+    const intentEdges = edges.filter((e) => e.start_node_id === "intent");
+    expect(intentEdges).toHaveLength(4);
+
+    expect(intentEdges[0].target.node_id).toBe("wrap_up");
+    expect(intentEdges[0].condition.type).toBe("expression");
+
+    expect(intentEdges[1].target.node_id).toBe("lookup");
+    expect(intentEdges[1].condition.type).toBe("llm");
+    expect(intentEdges[1].condition.prompt).toBe(
+      "The caller wants to check an existing booking.",
+    );
+
+    expect(intentEdges[2].target.node_id).toBe("booking_paused");
+    expect(intentEdges[2].condition.type).toBe("expression");
+    expect(
+      (intentEdges[2].condition.expression as Record<string, unknown>).op,
+    ).toBe("==");
+    expect(
+      (
+        (intentEdges[2].condition.expression as Record<string, unknown>)
+          .left as Record<string, unknown>
+      ).name,
+    ).toBe("booking_enabled");
+    expect(
+      (
+        (intentEdges[2].condition.expression as Record<string, unknown>)
+          .right as Record<string, unknown>
+      ).value,
+    ).toBe("false");
+
+    expect(intentEdges[3].target.node_id).toBe("booking");
+    expect(intentEdges[3].condition.type).toBe("llm");
+    expect(intentEdges[3].condition.prompt).toBe(
+      "The caller wants to book a new room or check room availability.",
+    );
+  });
+
+  it("has booking_paused edges in order: wrap_up, then lookup", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        start_node_id: string;
+        target: { node_id: string };
+        condition: { type: string; prompt?: string };
+      }
+    >;
+    const pausedEdges = edges.filter(
+      (e) => e.start_node_id === "booking_paused",
+    );
+    expect(pausedEdges).toHaveLength(2);
+
+    expect(pausedEdges[0].target.node_id).toBe("wrap_up");
+    expect(pausedEdges[0].condition.type).toBe("expression");
+
+    expect(pausedEdges[1].target.node_id).toBe("lookup");
+    expect(pausedEdges[1].condition.type).toBe("llm");
+    expect(pausedEdges[1].condition.prompt).toBe(
       "The caller wants to check an existing booking.",
     );
   });
@@ -455,5 +524,52 @@ describe("buildMcpServerPayload", () => {
     expect(payload.extra_meta).toEqual({
       caller: "{{telnyx_end_user_target}}",
     });
+  });
+});
+
+describe("buildHangupToolPayload", () => {
+  it("returns a hangup tool with a description", () => {
+    const payload = buildHangupToolPayload();
+    expect(payload.display_name).toBe("telnyxview-hangup");
+    expect(payload.type).toBe("hangup");
+    expect(payload.hangup.description).toBe(
+      "End the call after the closing message has been spoken.",
+    );
+  });
+});
+
+describe("extractMcpServers", () => {
+  it("returns the array when the response is a top-level array", () => {
+    const servers = [{ name: "telnyxview-hotel-mcp", id: "m1" }];
+    expect(extractMcpServers(servers)).toEqual(servers);
+  });
+
+  it("unwraps data when the response is { data: [...] }", () => {
+    const servers = [{ name: "telnyxview-hotel-mcp", id: "m1" }];
+    expect(extractMcpServers({ data: servers })).toEqual(servers);
+  });
+
+  it("returns an empty array for an unexpected shape", () => {
+    expect(extractMcpServers(null)).toEqual([]);
+    expect(extractMcpServers({})).toEqual([]);
+    expect(extractMcpServers("unexpected")).toEqual([]);
+  });
+});
+
+describe("extractId", () => {
+  it("returns the id from a bare object", () => {
+    expect(extractId({ id: "bare-id" })).toBe("bare-id");
+  });
+
+  it("returns the id from { data: { id } }", () => {
+    expect(extractId({ data: { id: "wrapped-id" } })).toBe("wrapped-id");
+  });
+
+  it("throws when no string id is found", () => {
+    expect(() => extractId({})).toThrow(/did not contain a string id/);
+    expect(() => extractId({ data: {} })).toThrow(
+      /did not contain a string id/,
+    );
+    expect(() => extractId(null)).toThrow(/did not contain a string id/);
   });
 });
