@@ -65,6 +65,7 @@ Routing lives in the Telnyx Conversation Workflow (JSON in this repo, pushed by 
 - E2 Every bug gets an entry in docs/debug-log.md.
 - E3 English only, everywhere in this repo and in Telnyx configuration text.
 - E4 Default coding model: GLM-5.3.
+- E5 Before writing code against a Telnyx API, check docs/platform-shapes.md. If the shape is missing or not verified live, prove it with the smallest real call first, then add it there.
 
 ## Code style
 
