@@ -6,6 +6,10 @@ import { log, maskPhone } from "./log";
 import { withTimeout } from "./timeout";
 import { verifySignature } from "./verify";
 
+// The platform discovers Actor classes only through the entry file's exports (AGENTS D2);
+// binding HOTEL in telnyx.toml stays in sync with this name.
+export { HotelInventory } from "./hotel";
+
 type SecretLookup =
   | { ok: true; key: string }
   | { ok: false; cause: "secret_missing" | "secret_read_failed" };
