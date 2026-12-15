@@ -91,6 +91,14 @@
 - Serialised Actor: the 10 race `actor.book` lines were processed one after another between 08:05:24.203Z and 08:05:24.649Z, 1–28 ms each (observed live via `telnyx-edge actors logs HotelInventory`; the 250-line capture in `docs/evidence/` postdates that window and shows the same serialised pattern for the voice calls).
 - `mcp.tool book_room`: the 8 sold-out calls returned in 1.7–2.1 s; the 2 confirmed took 3.7–3.9 s, of which about 2 s is the guest-index KV write (O4). Actor metrics over 1 h: 27 invocations, 100% ok, p50 3 ms / p95 20 ms / p99 45 ms.
 
+### Observability
+
+24-hour platform metrics and the minute-level health probe, captured on the same day — all in `docs/evidence/`:
+
+- `edge-metrics-24h-2026-12-15.json` — `telnyx-edge metrics telnyxview-hotel --since 24h --json`: 888 requests, 98.1% 2xx, 9 client errors (our own 401 tests), 8 server errors (all `/health/deep` 503 during a Telnyx KV incident), p50 5 ms / p95 1.9 s / p99 2.4 s.
+- `actor-metrics-24h-2026-12-15.json` — `telnyx-edge actors metrics HotelInventory --since 24h --json`: 140 requests, 100% success, p50 3 ms / p95 25 ms / p99 45 ms.
+- `probe-health-2026-12-15.txt` — `BASE_URL=… npx tsx scripts/probe-health.ts`: one probe per minute for 78 minutes (07:44–09:02 UTC); it raised ALERT three times (08:51, 08:59, 09:02 UTC) after two consecutive 503s from the KV check, the same KV incident seen in the edge logs. This is the "know within a minute" path working on a real platform incident.
+
 ### Text-chat channel (Assistant Chat API, `web_chat`, 18:40–19:00 Sydney)
 
 - C1–C5, C7–C9 pass: check-in/out ("from 3 pm … by 11 am"), dates beyond 30 days refused with the rule explained, `check_availability` (Standard Queen 12 Jan available, 189 dollars), hesitant caller handled without scarcity wording, spelling → letter-by-letter read-back → separate confirmation, weekday spoken correctly (10 Jan 2027 → Sunday, the I-12 class of question), lookup TV-6SCK / Smith (read back, then found: Standard Queen 25–27 Dec), parking 45 dollars, assistance animals only.

@@ -1,0 +1,39 @@
+{
+  "meta": {
+    "total_pages": 1,
+    "total_results": 1,
+    "page_number": 1,
+    "page_size": 250
+  },
+  "data": [
+    {
+      "record_type": "edge_compute_function_metric_aggregate",
+      "product": "edge_compute",
+      "start_time": "2026-12-14T10:55:10.695Z",
+      "end_time": "2026-12-15T10:55:10.695Z",
+      "function_id": "ac31a055-b5b0-42ef-8560-c17257b36273",
+      "function_name": "telnyxview-hotel",
+      "request_count": 888,
+      "request_success_count": 870,
+      "request_client_error_count": 9,
+      "request_error_count": 8,
+      "request_success_rate": 0.980723557314388,
+      "request_client_error_rate": 0.01019257434257766,
+      "request_error_rate": 0.009083868343034337,
+      "request_latency_p50_ms": 5.25402609204977,
+      "request_latency_p95_ms": 1912.1995879594344,
+      "request_latency_p99_ms": 2441.555203555082,
+      "request_latency_avg_ms": 249.24595939725458,
+      "cpu_used_cores_avg": null,
+      "cpu_used_cores_max": null,
+      "cpu_used_cores_last": null,
+      "cpu_limit_cores_max": null,
+      "cpu_limit_cores_last": null,
+      "memory_used_bytes_avg": 1316587501.5239418,
+      "memory_used_bytes_max": 2841456640,
+      "memory_used_bytes_last": 1408221184,
+      "memory_limit_bytes_max": null,
+      "memory_limit_bytes_last": null
+    }
+  ]
+}
