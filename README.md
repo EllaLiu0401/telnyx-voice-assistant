@@ -30,7 +30,7 @@ Five things to say:
 curl https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/health/deep
 ```
 
-What we tested and what broke: [docs/test-report.md](docs/test-report.md)
+What we tested and what broke: [docs/test-report.md](docs/test-report.md). All test evidence (log captures, metrics, health probe, race test, influence transcripts) is in [docs/evidence/](docs/evidence/README.md), indexed by requirement.
 
 ## 3. Architecture
 
@@ -133,6 +133,12 @@ Event names: `webhook.dynamic_vars`, `mcp.request`, `mcp.tool`, `actor.book`, `k
 telnyx-edge logs telnyxview-hotel --tail
 ```
 
+Actor logs are a separate stream and do not appear in the function log:
+
+```sh
+telnyx-edge actors logs HotelInventory
+```
+
 An error looks like: `level: "error"`, `outcome` not `ok`, or `event: "mcp.tool"` with `outcome: "tool_error"`.
 
 Check in order:
@@ -141,7 +147,14 @@ Check in order:
 2. Latest `webhook.dynamic_vars` line — did the caller get routed with the expected variables?
 3. Portal conversation view — which node labels did the call actually traverse?
 
-TODO: add a `telnyx-edge metrics telnyxview-hotel` example once the command is available.
+```sh
+telnyx-edge metrics telnyxview-hotel --since 24h --json
+telnyx-edge actors metrics HotelInventory --since 24h --json
+```
+
+Over 24 hours on 2026-12-15, the function served 888 requests with 98.1% 2xx — 9 client errors (our own 401 tests) and 8 server errors (all `/health/deep` 503 while KV was returning errors) — at p50 5 ms / p95 1.9 s ([edge metrics](docs/evidence/edge-metrics-24h-2026-12-15.json)), and the Actor handled 140 requests with 100% success at p50 3 ms / p95 25 ms ([actor metrics](docs/evidence/actor-metrics-24h-2026-12-15.json)).
+
+All test evidence (log captures, metrics, health probe, race test, influence transcripts) is in [docs/evidence/](docs/evidence/README.md), indexed by requirement.
 
 ## 9. Hardest bug
 
