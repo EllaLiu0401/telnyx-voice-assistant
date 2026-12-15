@@ -1,7 +1,7 @@
 /**
  * Outcome values every log entry may carry (docs/contracts.md, Log): request
- * hops, guest-record writes, and the fixed per-tool result labels the
- * mcp.tool line reports.
+ * hops, guest-record writes, the nightly audit, and the fixed per-tool
+ * result labels the mcp.tool line reports.
  */
 export type Outcome =
   | "ok"
@@ -22,6 +22,7 @@ export type Outcome =
   | "no_conversation"
   | "found"
   | "not_found"
+  | "pruned"
   | "skipped_no_phone";
 
 /**

@@ -15,11 +15,20 @@ const ROOM_TYPES = {
 /** Rooms the hotel can sell per room type and night. */
 const ROOMS_PER_TYPE = 2;
 
+/** Days a booking is kept after checkout; 7 is a demo setting, a real hotel sets its own retention policy. */
+export const RETENTION_DAYS = 7;
+
 /** Any stay is capped this many nights out, so nights loops stay bounded. */
 const MAX_STAY_NIGHTS = 30;
 
 /** ms per day; every date here is a plain UTC date string, never a wall clock. */
 const MS_PER_DAY = 86_400_000;
+
+/** ms ping() puts on the first alarm, so a fresh actor audits within minutes. */
+const ARM_DELAY_MS = 2 * 60_000;
+
+/** ms the audit waits before retrying after a failed run. */
+const RETRY_DELAY_MS = 60 * 60_000;
 
 type RoomType = keyof typeof ROOM_TYPES;
 
@@ -42,10 +51,12 @@ type HotelState = {
   byConversation: Record<string, string>;
 };
 
-/** The one `ctx.storage` shape the actor's helpers rely on. */
+/** The one `ctx.storage` shape the actor's helpers rely on, alarms included. */
 type ActorStorage = {
   get<T>(key: string): Promise<T | undefined>;
   put<T>(key: string, value: T): Promise<void>;
+  getAlarm(): Promise<number | null>;
+  setAlarm(when: number): Promise<void>;
 };
 
 /** Result of `availability`: either a rejection or one row per requested type. */
@@ -130,6 +141,42 @@ async function readState(storage: ActorStorage): Promise<HotelState> {
   return (await storage.get<HotelState>(HOTEL_STATE_KEY)) ?? emptyState();
 }
 
+/**
+ * State without past data — night counters before today, bookings whose
+ * checkout is past RETENTION_DAYS and their conversation index entries — or
+ * null when nothing is old, the audit's idempotent short-circuit.
+ */
+export function pruneState(
+  state: HotelState,
+  today: string,
+): HotelState | null {
+  const next = structuredClone(state);
+  let removed = false;
+  for (const key of Object.keys(next.booked)) {
+    const [date] = key.split("|");
+    if (date < today) {
+      delete next.booked[key];
+      removed = true;
+    }
+  }
+  const keepFrom = addDays(today, -RETENTION_DAYS);
+  for (const ref of Object.keys(next.bookings)) {
+    const booking = own(next.bookings, ref);
+    if (booking !== undefined && booking.check_out < keepFrom) {
+      delete next.bookings[ref];
+      removed = true;
+    }
+  }
+  for (const conversationId of Object.keys(next.byConversation)) {
+    const ref = own(next.byConversation, conversationId);
+    if (ref === undefined || own(next.bookings, ref) === undefined) {
+      delete next.byConversation[conversationId];
+      removed = true;
+    }
+  }
+  return removed ? next : null;
+}
+
 /** Night counter key: one entry per date and room type actually sold. */
 function nightKey(date: string, roomType: RoomType): string {
   return `${date}|${roomType}`;
@@ -165,6 +212,15 @@ function minFreeRooms(
 export function addDays(isoDate: string, n: number): string {
   const shifted = Date.parse(`${isoDate}T00:00:00Z`) + n * MS_PER_DAY;
   return new Date(shifted).toISOString().slice(0, 10);
+}
+
+/**
+ * Next audit time: 03:00:00+10:00 on tomorrow's Sydney date. The offset is
+ * fixed on purpose — it is 04:00 local during daylight saving — so no
+ * timezone library and no DST case split are needed.
+ */
+export function nextRunAt(now: Date): number {
+  return Date.parse(`${addDays(todayInSydney(now), 1)}T03:00:00+10:00`);
 }
 
 /** Whole nights between two ISO dates; validStay guarantees a positive integer. */
@@ -213,8 +269,10 @@ export const bookArgs = z.object({
 
 /**
  * The hotel's single inventory: 3 room types, 2 rooms each, 30 nights out.
- * Exactly these methods plus book() are remote-callable by design; helpers
- * stay module-level so callers cannot reach them.
+ * The only writers are book() and alarm(); alarm() just deletes past data
+ * and, as a StatefulActor alarm handler, is not remote-callable, so exactly
+ * these methods plus book() are remote-callable by design; helpers stay
+ * module-level so callers cannot reach them.
  */
 export class HotelInventory extends StatefulActor {
   /** The only clock reads go through; protected, so outside callers cannot fake it. */
@@ -353,7 +411,7 @@ export class HotelInventory extends StatefulActor {
     }
   }
 
-  /** Book a stay: the only state write (AGENTS B1), idempotent per conversation_id. */
+  /** Book a stay: with the nightly alarm() one of the only two writes (AGENTS B1), idempotent per conversation_id. */
   async book(input: unknown): Promise<BookResult> {
     const startedAt = Date.now();
     // Only a parsed, validated id is logged; a bad payload logs null so
@@ -443,7 +501,8 @@ export class HotelInventory extends StatefulActor {
       };
       next.byConversation[conversation_id] = ref;
       // Counters, booking and idempotency key land in one put together, so
-      // a failure cannot leave half a booking behind (AGENTS B1).
+      // a failure cannot leave half a booking behind; alarm() writes the
+      // same whole state the same way when it deletes past data (AGENTS B1).
       await this.ctx.storage.put(HOTEL_STATE_KEY, next);
       log("actor.book", {
         level: "info",
@@ -466,8 +525,79 @@ export class HotelInventory extends StatefulActor {
     }
   }
 
-  /** Cheap Actor reachability probe the /health route uses. */
-  ping(): "ok" {
+  /**
+   * Nightly audit: drop past data in one put, then re-arm for the next
+   * 03:00 Sydney. Never throws: alarms are at-least-once and a thrown
+   * handler is retried 3 times then deleted (docs: stateful-actors/alarms,
+   * "Delivery contract"), so failure handling stays inside this method.
+   */
+  override async alarm(): Promise<void> {
+    const startedAt = Date.now();
+    try {
+      const today = todayInSydney(this.now());
+      const next = pruneState(await readState(this.ctx.storage), today);
+      if (next) {
+        // Deletions and today's counters that stay land in one put together,
+        // same as book(), so a failure leaves the state untouched.
+        await this.ctx.storage.put(HOTEL_STATE_KEY, next);
+      }
+      await this.ctx.storage.setAlarm(nextRunAt(this.now()));
+      log("actor.alarm", {
+        level: "info",
+        conversation_id: null,
+        node: "hotel",
+        outcome: next ? "pruned" : "ok",
+        latency_ms: Date.now() - startedAt,
+      });
+    } catch (err) {
+      log("actor.alarm", {
+        level: "error",
+        conversation_id: null,
+        node: "hotel",
+        outcome: "actor_error",
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
+        latency_ms: Date.now() - startedAt,
+      });
+      try {
+        await this.ctx.storage.setAlarm(this.now().getTime() + RETRY_DELAY_MS);
+      } catch (reArmError) {
+        // Neither the prune nor the retry could be scheduled; the next ping
+        // re-arms the audit anyway because getAlarm() answers null.
+        log("actor.alarm", {
+          level: "error",
+          conversation_id: null,
+          node: "hotel",
+          outcome: "actor_error",
+          error:
+            reArmError instanceof Error
+              ? `${reArmError.name}: ${reArmError.message}`
+              : "unknown",
+          latency_ms: Date.now() - startedAt,
+        });
+      }
+    }
+  }
+
+  /**
+   * Cheap Actor reachability probe the /health route uses; health semantics
+   * stay "reachable", so arming failures only log, never fail the probe.
+   * Also arms the nightly alarm when none is set: a fresh actor otherwise
+   * has nothing scheduled.
+   */
+  async ping(): Promise<"ok"> {
+    try {
+      if ((await this.ctx.storage.getAlarm()) === null) {
+        await this.ctx.storage.setAlarm(this.now().getTime() + ARM_DELAY_MS);
+      }
+    } catch (err) {
+      log("actor.alarm", {
+        level: "error",
+        conversation_id: null,
+        node: "hotel",
+        outcome: "actor_error",
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
+      });
+    }
     return "ok";
   }
 }

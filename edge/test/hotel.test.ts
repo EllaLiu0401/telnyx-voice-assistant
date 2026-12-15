@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addDays, type BookResult, HotelInventory } from "../src/hotel";
+import {
+  addDays,
+  type BookResult,
+  HotelInventory,
+  nextRunAt,
+  pruneState,
+  RETENTION_DAYS,
+} from "../src/hotel";
 import { HOTEL_STATE_KEY } from "../src/keys";
 
 /**
@@ -9,11 +16,17 @@ import { HOTEL_STATE_KEY } from "../src/keys";
  */
 function makeStorage() {
   const map = new Map<string, unknown>();
+  let alarmAt: number | null = null;
   return {
     get: (key: string): Promise<unknown> =>
       Promise.resolve(structuredClone(map.get(key))),
     put: (key: string, value: unknown): Promise<void> => {
       map.set(key, structuredClone(value));
+      return Promise.resolve();
+    },
+    getAlarm: (): Promise<number | null> => Promise.resolve(alarmAt),
+    setAlarm: (when: number): Promise<void> => {
+      alarmAt = when;
       return Promise.resolve();
     },
   };
@@ -785,13 +798,335 @@ describe("HotelInventory book logging", () => {
   });
 });
 
+describe("pruneState", () => {
+  // The pinned clock's Sydney date, so the prune window is exact.
+  const TODAY = "2026-12-20";
+
+  /** A stored booking checking out on checkOut, one night long. */
+  function storedBooking(
+    ref: string,
+    checkOut: string,
+    conversationId: string,
+  ) {
+    return {
+      booking_ref: ref,
+      room_type: "STANDARD_QUEEN" as const,
+      check_in: addDays(checkOut, -1),
+      check_out: checkOut,
+      guest_last_name: "Okada",
+      conversation_id: conversationId,
+    };
+  }
+
+  it("drops yesterday's night counter and keeps today's and future ones", () => {
+    const next = pruneState(
+      {
+        booked: {
+          "2026-12-19|STANDARD_QUEEN": 1,
+          "2026-12-20|DELUXE_KING": 2,
+          "2026-12-21|HARBOUR_SUITE": 1,
+        },
+        bookings: {},
+        byConversation: {},
+      },
+      TODAY,
+    );
+    expect(next?.booked).toEqual({
+      "2026-12-20|DELUXE_KING": 2,
+      "2026-12-21|HARBOUR_SUITE": 1,
+    });
+  });
+
+  it("drops a booking whose check_out is past retention, keeps check_out exactly today-7", () => {
+    // Retention edge: RETENTION_DAYS ago is still kept, one day older goes.
+    const old = storedBooking(
+      "TV-OLD1",
+      addDays(TODAY, -RETENTION_DAYS - 1),
+      "conv-old",
+    );
+    const kept = storedBooking(
+      "TV-KEPT",
+      addDays(TODAY, -RETENTION_DAYS),
+      "conv-kept",
+    );
+    const future = storedBooking("TV-NEW1", addDays(TODAY, 1), "conv-new");
+    const next = pruneState(
+      {
+        booked: {},
+        bookings: { "TV-OLD1": old, "TV-KEPT": kept, "TV-NEW1": future },
+        byConversation: {
+          "conv-old": "TV-OLD1",
+          "conv-kept": "TV-KEPT",
+          "conv-new": "TV-NEW1",
+        },
+      },
+      TODAY,
+    );
+    expect(next?.bookings).toEqual({ "TV-KEPT": kept, "TV-NEW1": future });
+    expect(next?.byConversation).toEqual({
+      "conv-kept": "TV-KEPT",
+      "conv-new": "TV-NEW1",
+    });
+  });
+
+  it("drops a byConversation entry only when its booking is gone", () => {
+    // An index entry outliving its booking is removed even though the
+    // booking it points at was never eligible by date.
+    const next = pruneState(
+      {
+        booked: {},
+        bookings: {
+          "TV-KEPT": storedBooking(
+            "TV-KEPT",
+            addDays(TODAY, -RETENTION_DAYS),
+            "conv-kept",
+          ),
+        },
+        byConversation: { "conv-orphan": "TV-GONE", "conv-kept": "TV-KEPT" },
+      },
+      TODAY,
+    );
+    expect(next?.byConversation).toEqual({ "conv-kept": "TV-KEPT" });
+  });
+
+  it("returns null on an already-pruned state, so pruning twice removes nothing twice", () => {
+    const clean = {
+      booked: { [`${TODAY}|STANDARD_QUEEN`]: 1 },
+      bookings: {
+        "TV-KEPT": storedBooking(
+          "TV-KEPT",
+          addDays(TODAY, -RETENTION_DAYS),
+          "conv-kept",
+        ),
+      },
+      byConversation: { "conv-kept": "TV-KEPT" },
+    };
+    expect(pruneState(clean, TODAY)).toBeNull();
+
+    const dirty = {
+      booked: { "2026-12-18|DELUXE_KING": 1, ...clean.booked },
+      bookings: {
+        "TV-OLD1": storedBooking(
+          "TV-OLD1",
+          addDays(TODAY, -RETENTION_DAYS - 1),
+          "conv-old",
+        ),
+        ...clean.bookings,
+      },
+      byConversation: { "conv-old": "TV-OLD1", ...clean.byConversation },
+    };
+    const once = pruneState(dirty, TODAY);
+    expect(once).not.toBeNull();
+    expect(pruneState(once!, TODAY)).toBeNull();
+  });
+
+  it("does not mutate its input", () => {
+    const input = {
+      booked: { "2026-12-19|STANDARD_QUEEN": 1 },
+      bookings: {
+        "TV-OLD1": storedBooking(
+          "TV-OLD1",
+          addDays(TODAY, -RETENTION_DAYS - 1),
+          "conv-old",
+        ),
+      },
+      byConversation: { "conv-old": "TV-OLD1" },
+    };
+    const before = structuredClone(input);
+    pruneState(input, TODAY);
+    expect(input).toEqual(before);
+  });
+});
+
+describe("HotelInventory alarm", () => {
+  let stdoutLines: string[];
+  let stderrLines: string[];
+
+  beforeEach(() => {
+    stdoutLines = [];
+    stderrLines = [];
+    vi.spyOn(console, "log").mockImplementation((line) =>
+      stdoutLines.push(String(line)),
+    );
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      stderrLines.push(String(line)),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function parsedLines(): Record<string, unknown>[] {
+    return [...stdoutLines, ...stderrLines].map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+  }
+
+  /** Storage seeded so one audit has work to do and a second has none. */
+  async function hotelWithPastData() {
+    return hotelWithState({
+      booked: { "2026-12-19|STANDARD_QUEEN": 1, "2026-12-20|DELUXE_KING": 2 },
+      bookings: {
+        "TV-OLD1": {
+          booking_ref: "TV-OLD1",
+          room_type: "STANDARD_QUEEN",
+          check_in: "2026-12-11",
+          check_out: "2026-12-12",
+          guest_last_name: "Petrov",
+          conversation_id: "conv-old",
+        },
+        "TV-KEEP": {
+          booking_ref: "TV-KEEP",
+          room_type: "DELUXE_KING",
+          check_in: "2026-12-12",
+          check_out: "2026-12-13",
+          guest_last_name: "Quinn",
+          conversation_id: "conv-keep",
+        },
+      },
+      byConversation: { "conv-old": "TV-OLD1", "conv-keep": "TV-KEEP" },
+    });
+  }
+
+  it("prunes the stored past in one put and re-arms at nextRunAt, logging pruned", async () => {
+    const { hotel, storage } = await hotelWithPastData();
+    const putSpy = vi.spyOn(storage, "put");
+    const setAlarmSpy = vi.spyOn(storage, "setAlarm");
+
+    await hotel.alarm();
+
+    const stored = (await storage.get(HOTEL_STATE_KEY)) as {
+      booked: Record<string, unknown>;
+      bookings: Record<string, unknown>;
+      byConversation: Record<string, unknown>;
+    };
+    expect(Object.keys(stored.booked)).toEqual(["2026-12-20|DELUXE_KING"]);
+    expect(Object.keys(stored.bookings)).toEqual(["TV-KEEP"]);
+    expect(Object.keys(stored.byConversation)).toEqual(["conv-keep"]);
+    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(setAlarmSpy).toHaveBeenCalledWith(
+      nextRunAt(new Date("2026-12-20T01:00:00Z")),
+    );
+    expect(stdoutLines).toHaveLength(1);
+    expect(parsedLines()[0]).toMatchObject({
+      level: "info",
+      event: "actor.alarm",
+      conversation_id: null,
+      node: "hotel",
+      outcome: "pruned",
+      latency_ms: expect.any(Number),
+    });
+  });
+
+  it("writes nothing on a second run and logs ok", async () => {
+    const { hotel, storage } = await hotelWithPastData();
+    const putSpy = vi.spyOn(storage, "put");
+
+    await hotel.alarm();
+    await hotel.alarm();
+
+    expect(putSpy).toHaveBeenCalledTimes(1);
+    expect(parsedLines().map((line) => line.outcome)).toEqual(["pruned", "ok"]);
+  });
+
+  it("resolves, logs actor_error and re-arms an hour out when the storage read throws", async () => {
+    const storage = makeStorage();
+    vi.spyOn(storage, "get").mockRejectedValue(new Error("storage down"));
+    const setAlarmSpy = vi.spyOn(storage, "setAlarm");
+    const hotel = new TestHotel({ storage } as never, {} as never);
+
+    await expect(hotel.alarm()).resolves.toBeUndefined();
+
+    expect(stdoutLines).toHaveLength(0);
+    expect(parsedLines()).toHaveLength(1);
+    expect(parsedLines()[0]).toMatchObject({
+      level: "error",
+      event: "actor.alarm",
+      conversation_id: null,
+      node: "hotel",
+      outcome: "actor_error",
+      latency_ms: expect.any(Number),
+    });
+    expect(String(parsedLines()[0].error)).toContain("storage down");
+    expect(setAlarmSpy).toHaveBeenCalledTimes(1);
+    expect(setAlarmSpy).toHaveBeenCalledWith(
+      Date.parse("2026-12-20T01:00:00Z") + 60 * 60_000,
+    );
+  });
+});
+
+describe("HotelInventory ping", () => {
+  let stderrLines: string[];
+
+  beforeEach(() => {
+    stderrLines = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      stderrLines.push(String(line)),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("returns ok and arms the first alarm two minutes out when none is set", async () => {
+    const { hotel, storage } = await emptyHotelWithStorage();
+    const setAlarmSpy = vi.spyOn(storage, "setAlarm");
+
+    await expect(hotel.ping()).resolves.toBe("ok");
+
+    expect(setAlarmSpy).toHaveBeenCalledTimes(1);
+    expect(setAlarmSpy).toHaveBeenCalledWith(
+      Date.parse("2026-12-20T01:00:00Z") + 2 * 60_000,
+    );
+  });
+
+  it("leaves an existing alarm untouched", async () => {
+    const { hotel, storage } = await emptyHotelWithStorage();
+    const existing = nextRunAt(new Date("2026-12-20T01:00:00Z"));
+    await storage.setAlarm(existing);
+    const setAlarmSpy = vi.spyOn(storage, "setAlarm");
+
+    await expect(hotel.ping()).resolves.toBe("ok");
+
+    expect(setAlarmSpy).not.toHaveBeenCalled();
+    expect(await storage.getAlarm()).toBe(existing);
+  });
+
+  it("still returns ok and logs actor_error when getAlarm throws", async () => {
+    const storage = makeStorage();
+    vi.spyOn(storage, "getAlarm").mockRejectedValue(new Error("alarm down"));
+    const hotel = new TestHotel({ storage } as never, {} as never);
+
+    await expect(hotel.ping()).resolves.toBe("ok");
+
+    expect(stderrLines).toHaveLength(1);
+    const line = JSON.parse(stderrLines[0]) as Record<string, unknown>;
+    expect(line).toMatchObject({
+      level: "error",
+      event: "actor.alarm",
+      node: "hotel",
+      outcome: "actor_error",
+    });
+    expect(String(line.error)).toContain("alarm down");
+  });
+});
+
 describe("hotel helpers", () => {
   it("addDays crosses a month and a year boundary", () => {
     expect(addDays("2026-11-30", 1)).toBe("2026-12-01");
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
   });
 
-  it("ping answers ok", () => {
-    expect(emptyHotel().ping()).toBe("ok");
+  it("nextRunAt is always after now and on the next Sydney date at 03:00+10:00", () => {
+    const morning = new Date("2026-12-20T01:00:00Z"); // Sydney 2026-12-20 12:00
+    expect(nextRunAt(morning)).toBe(Date.parse("2026-12-21T03:00:00+10:00"));
+    expect(nextRunAt(morning)).toBeGreaterThan(morning.getTime());
+    // Just after a run: Sydney is already on the next date, so the alarm
+    // targets the day after that, never backwards.
+    const afterRun = new Date("2026-12-20T17:30:00Z"); // Sydney 2026-12-21 04:30
+    expect(nextRunAt(afterRun)).toBe(Date.parse("2026-12-22T03:00:00+10:00"));
+    expect(nextRunAt(afterRun)).toBeGreaterThan(afterRun.getTime());
   });
 });
