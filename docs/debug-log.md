@@ -65,3 +65,13 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Evidence: `({}).constructor` is a function while `Object.hasOwn({}, "constructor")` is false; the throw reproduced against a mock state before the fix.
 - Fix: getBookingArgs rejects refs outside the `TV-[A-Z2-7]{4}` format, so "constructor" fails validation before any state read, and every record lookup goes through own(), which checks Object.hasOwn first.
 - Guardrail: never index stored records directly — plain records are only read through own(), and wire input outside the contract format never reaches state (AGENTS A4/A5).
+
+### 2026-12-15 — HOTEL_ACTOR_NAME used "/", which Telnyx actor names do not allow
+
+- Date: 2026-12-15
+- Symptom: the actor instance name `v1/hotel/sydney` would be passed to idFromName unchanged, but Telnyx stateful-actor instance names allow only [A-Za-z0-9._-], so the name was invalid on the platform side.
+- Signal (log line / metric): user review against the Telnyx stateful-actors namespace docs; nothing at runtime — idFromName does not escape or check the name.
+- Hypothesis: the actor name reused the KV `v1/` prefix convention without checking the stricter actor-name charset.
+- Evidence: Telnyx stateful-actors namespace docs restrict instance names to [A-Za-z0-9._-]; "/" is not in that set, and idFromName performs no validation that would surface the mistake.
+- Fix: HOTEL_ACTOR_NAME is now `v1.hotel.sydney` (dots keep the v1 versioning), and keys.test.ts checks actor names against [A-Za-z0-9._-] separately from the KV-key pattern.
+- Guardrail: actor instance names use only [A-Za-z0-9._-]; never spell an actor name with a KV-style "/" path.

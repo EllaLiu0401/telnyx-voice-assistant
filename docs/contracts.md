@@ -37,15 +37,24 @@ Assistant setting: `dynamic_variables_webhook_timeout_ms` = 8000.
 
 `<hmac>` = HMAC-SHA256(normalized caller phone, `GUEST_HMAC_KEY`).
 
-## Actor `HotelInventory` (single instance `v1/hotel/sydney`)
+## Actor `HotelInventory` (single instance `v1.hotel.sydney`)
 
-| Method                     | Args                                                                   | Returns / result                                                        | Notes                                                                                                                                                                 |
-| -------------------------- | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `availability`             | `check_in, check_out, room_type?`                                      | availability per room type / night                                      | read-only                                                                                                                                                             |
-| `getBooking`               | `booking_ref, guest_last_name`                                         | booking or not found                                                    | read-only; requires both                                                                                                                                              |
-| `book` (the only mutation) | `{ conversation_id, room_type, check_in, check_out, guest_last_name }` | `{ status: "confirmed" \| "unavailable" \| "duplicate", booking_ref? }` | Idempotent per `conversation_id` (same call returns the same booking); check inventory, decrement, write booking and write idempotency key all inside this one method |
+| Method                     | Args                                                                   | Returns / result                                                                                              | Notes                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| `availability`             | `check_in, check_out, room_type?`                                      | `ok` with one row (`room_type`, `available`, `price_per_night`, `total`) per requested type, or `invalid`     | read-only; `invalid` on bad input or a stay outside the policy window                          |
+| `getBooking`               | `booking_ref, guest_last_name`                                         | `found` with `booking_ref`, `room_type`, `check_in`, `check_out`, or `not_found`                              | read-only; requires both; a wrong surname answers the same `not_found` as an unknown ref       |
+| `book` (the only mutation) | `{ conversation_id, room_type, check_in, check_out, guest_last_name }` | `{ status: "confirmed" \| "duplicate", booking_ref }`, `{ status: "unavailable" }` or `{ status: "invalid" }` | check inventory, decrement, write booking and write idempotency key all inside this one method |
+| `ping`                     | none                                                                   | `"ok"`                                                                                                        | cheap Actor reachability probe for `/health`                                                   |
 
 Inventory: 3 room types × 2 rooms per night × next 30 nights, initialised from constants on first access.
+
+Bookable nights: `check_in` today (Australia/Sydney) or later, `check_in < check_out`, and `check_out` no more than 30 days after today; both `availability` and `book` answer `invalid` outside that window.
+
+`book` idempotency per `conversation_id`: the same stay (same `room_type`, `check_in`, `check_out`; `guest_last_name` equal trimmed and case-insensitively) returns `confirmed` again with the same ref; a different stay returns `duplicate` with the first booking's ref. `unavailable` = no room of that type free on at least one night of the stay.
+
+Actor state: one object under storage key `v1/state` — night counters keyed `date|roomType`, bookings by ref, and a `conversation_id` → ref index. Each `book` does exactly one `put` of the whole state, so counters, booking and idempotency key land together or not at all.
+
+Booking ref: `TV-` + 4 random characters from `ABCDEFGHIJKLMNOPQRSTUVWXYZ234567` (uppercase base32, no lookalikes); up to 5 picks against existing refs, and if every pick collides `book` fails with `booking_ref_exhausted`.
 
 ## Room types (code constants, AUD per night)
 
