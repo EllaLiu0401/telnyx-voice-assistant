@@ -37,7 +37,7 @@ Routing lives in the Telnyx Conversation Workflow (JSON in this repo, pushed by 
 
 ### B. Data changes stay minimal
 
-- B1 One Actor class, `HotelInventory`, one instance. The ONLY method that mutates data is `book()`. Check inventory, decrement, write booking and write the idempotency key all happen inside that one method.
+- B1 One Actor class, `HotelInventory`, one instance. The ONLY methods that change data are `book()` and the nightly alarm(). alarm() only deletes past data: night counters before today (Sydney), bookings whose checkout is more than RETENTION_DAYS ago, and their conversation index entries. It never changes today or a future night. Check inventory, decrement, write booking and write the idempotency key all happen inside that one method, `book()`.
 - B2 KV has exactly two key kinds: `v1/flags/booking_enabled` (set by a human, code only reads it) and `v1/guest/<hmac>` (written once after a successful `book()`, with `expirationTtl` until checkout + 1 day). No read-modify-write on KV.
 - B3 All KV keys and Actor names come from one `edge/src/keys.ts`. `v1/` prefix; only `a-zA-Z0-9-_/=.` characters.
 - B4 Any change to a stored shape updates docs/contracts.md and bumps the prefix (`v2/`). No in-place migrations.

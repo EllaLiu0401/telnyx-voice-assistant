@@ -31,7 +31,7 @@ Check every item. Answer each with PASS / ISSUE / N/A, citing file:line.
 4. Every catch logs a short cause in `error` (no body, key, or full phone); log lines have exactly the 9 fields (C4).
 5. conversation_id is carried through webhook -> KV/Actor -> MCP so one call can be traced.
 6. Failures degrade (variables `"unknown"`, tool failure reply); the call never breaks (D1).
-7. KV keys and Actor names come only from edge/src/keys.ts; the only mutation is `book()`; no KV read-modify-write (B1-B3).
+7. KV keys and Actor names come only from edge/src/keys.ts; the ONLY methods that change data are `book()` and the nightly alarm(), which only deletes past data — night counters before today (Sydney), bookings whose checkout is more than RETENTION_DAYS ago, and their conversation index entries — and never changes today or a future night; no KV read-modify-write (B1-B3).
 8. Docs sync: if KV keys, stored shapes, routes, dynamic variables or the Actor API changed, docs/contracts.md is updated in the same change (B4, AGENTS.md workflow).
 9. Workflow and assistant JSON: deterministic routing uses variable-comparison edges, never LLM edges; the first workflow node is the speak node with the recording notice; the assistant greeting stays empty (D3, D4).
 10. Scripts call the Telnyx API only through the one SDK client in scripts/lib/telnyx.ts, no hand-written fetch to api.telnyx.com (C1).
