@@ -2,18 +2,19 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
-import type { HotelInventory } from "./hotel";
+import { ALL_ROOM_TYPES, type HotelInventory } from "./hotel";
+import type { GuestRecord } from "./guest";
 import { log } from "./log";
 
 /** Server identity the initialize response announces (Implementation). */
 const SERVER_NAME = "telnyxview-hotel";
 const SERVER_VERSION = "0.1.0";
 
-/** The three room types HotelInventory sells; keep in sync with hotel.ts. */
-const ROOM_TYPES = ["STANDARD_QUEEN", "DELUXE_KING", "HARBOUR_SUITE"] as const;
+/** The room types HotelInventory sells; one source of truth with the actor. */
+type RoomType = (typeof ALL_ROOM_TYPES)[number];
 
 /** Room type names as they are spoken to a caller. */
-const ROOM_TYPE_NAMES: Record<(typeof ROOM_TYPES)[number], string> = {
+const ROOM_TYPE_NAMES: Record<RoomType, string> = {
   STANDARD_QUEEN: "Standard Queen",
   DELUXE_KING: "Deluxe King",
   HARBOUR_SUITE: "Harbour Suite",
@@ -29,6 +30,8 @@ export type McpHotel = Pick<
 export interface McpDeps {
   hotel: McpHotel;
   bearerToken: string | undefined;
+  /** Optional guest-index writer (edge/src/guest.ts); undefined skips storing. */
+  rememberGuest?: (callerPhone: string, booking: GuestRecord) => Promise<void>;
 }
 
 /** Availability result type, reused from the actor so the shapes cannot drift. */
@@ -102,6 +105,26 @@ function conversationIdFrom(extra: {
   return typeof id === "string" ? id : null;
 }
 
+/** The caller number _meta carries, or null when absent or empty; never logged. */
+function callerFrom(extra: { _meta?: Record<string, unknown> }): string | null {
+  const caller = extra._meta?.["caller"];
+  return typeof caller === "string" && caller.length > 0 ? caller : null;
+}
+
+/**
+ * Bring a spoken booking ref to its canonical form: uppercase, drop spaces,
+ * dots and dashes, and reinsert the single dash when TV plus the four base32
+ * characters survive (docs/contracts.md, Booking reference). Everything else
+ * reaches the actor unchanged and answers not_found like any unknown ref.
+ */
+function normalizeBookingRef(raw: string): string {
+  const compact = raw.toUpperCase().replace(/[ .-]/g, "");
+  if (compact.length === 6 && compact.startsWith("TV")) {
+    return `TV-${compact.slice(2)}`;
+  }
+  return compact;
+}
+
 /** One short row sentence per room type; the assistant reads the join aloud. */
 function availabilityText(rooms: AvailabilityRow[]): string {
   return rooms
@@ -116,6 +139,56 @@ function availabilityText(rooms: AvailabilityRow[]): string {
     .join(" ");
 }
 
+/**
+ * Run one tool body: an exception becomes an isError result with the given
+ * text and marks tool_error on the request log, never a 500 to the caller.
+ */
+async function runTool(
+  outcome: ToolOutcome,
+  failureText: string,
+  body: () => Promise<CallToolResult>,
+): Promise<CallToolResult> {
+  try {
+    return await body();
+  } catch (err) {
+    // An actor error is an answer, not a crash: the call must keep going.
+    outcome.toolFailed = true;
+    outcome.toolError =
+      err instanceof Error ? `${err.name}: ${err.message}` : "unknown";
+    return fail(failureText);
+  }
+}
+
+/**
+ * Store a confirmed booking for the caller via deps.rememberGuest; only the
+ * platform's caller id makes the call, and nothing about the write — a
+ * missing writer, a missing caller, even a writing bug — may change the
+ * spoken booking result.
+ */
+async function rememberCallerBooking(
+  deps: McpDeps,
+  extra: { _meta?: Record<string, unknown> },
+  booking: GuestRecord,
+): Promise<void> {
+  const remember = deps.rememberGuest;
+  const caller = callerFrom(extra);
+  if (remember === undefined || caller === null) {
+    return;
+  }
+  try {
+    await remember(caller, booking);
+  } catch (err) {
+    // The recorder contract says it never throws; if that is ever wrong,
+    // the booking still stands and this stays out of the tool result.
+    log("mcp.remember_guest", {
+      level: "error",
+      node: "mcp",
+      outcome: "kv_error",
+      error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
+    });
+  }
+}
+
 /** Input contract of check_availability (docs/contracts.md, MCP tools). */
 const checkAvailabilityInput = {
   check_in: z.iso.date().describe("Check-in date, YYYY-MM-DD."),
@@ -123,14 +196,47 @@ const checkAvailabilityInput = {
     .date()
     .describe("Check-out date, YYYY-MM-DD; the last night is the one before."),
   room_type: z
-    .enum(ROOM_TYPES)
+    .enum(ALL_ROOM_TYPES)
     .nullish()
     .describe(
       "Room type to check: STANDARD_QUEEN, DELUXE_KING or HARBOUR_SUITE. All room types when omitted.",
     ),
 };
 
-/** Register this step's one tool on the freshly built server. */
+/** Input contract of book_room (docs/contracts.md, MCP tools). */
+const bookRoomInput = {
+  room_type: z
+    .enum(ALL_ROOM_TYPES)
+    .describe(
+      "Room type to book: STANDARD_QUEEN, DELUXE_KING or HARBOUR_SUITE.",
+    ),
+  check_in: z.iso.date().describe("Check-in date, YYYY-MM-DD."),
+  check_out: z.iso
+    .date()
+    .describe("Check-out date, YYYY-MM-DD; the last night is the one before."),
+  guest_last_name: z
+    .string()
+    .min(1)
+    .describe("The guest's last name as the caller gives it."),
+};
+
+/** Input contract of get_booking (docs/contracts.md, MCP tools). */
+const getBookingInput = {
+  booking_ref: z
+    .string()
+    .min(1)
+    .describe("The booking reference to look up, like TV-ABCD."),
+  guest_last_name: z
+    .string()
+    .min(1)
+    .describe("The guest's last name matching the booking."),
+};
+
+/** Dates outside the booking window get the same explanation in both tools. */
+const INVALID_DATES_TEXT =
+  "Those dates do not work for a stay: check-in must be today or later, and check-out within the next 30 days.";
+
+/** Register the availability tool on the freshly built server. */
 function registerCheckAvailability(
   server: McpServer,
   deps: McpDeps,
@@ -145,28 +251,127 @@ function registerCheckAvailability(
     },
     async (args, extra) => {
       outcome.conversation_id = conversationIdFrom(extra);
-      try {
-        const result = await deps.hotel.availability({
-          check_in: args.check_in,
-          check_out: args.check_out,
-          room_type: args.room_type ?? null,
-        });
-        if (result.status === "invalid") {
-          return reply(
-            "Those dates do not work for a stay: check-in must be today or later, and check-out within the next 30 days.",
-            { status: "invalid" },
-          );
-        }
-        return reply(availabilityText(result.rooms), result);
-      } catch (err) {
-        // An actor error is an answer, not a crash: the call must keep going.
+      return runTool(
+        outcome,
+        "Availability could not be checked right now. Please try again shortly.",
+        async () => {
+          const result = await deps.hotel.availability({
+            check_in: args.check_in,
+            check_out: args.check_out,
+            room_type: args.room_type ?? null,
+          });
+          if (result.status === "invalid") {
+            return reply(INVALID_DATES_TEXT, { status: "invalid" });
+          }
+          return reply(availabilityText(result.rooms), result);
+        },
+      );
+    },
+  );
+}
+
+/** Register the booking tool on the freshly built server. */
+function registerBookRoom(
+  server: McpServer,
+  deps: McpDeps,
+  outcome: ToolOutcome,
+): void {
+  server.registerTool(
+    "book_room",
+    {
+      description:
+        "Book a room at the Telnyxview Hotel Sydney: one room of a room type for a stay. Returns the booking reference, or a reason the stay could not be booked.",
+      inputSchema: bookRoomInput,
+    },
+    async (args, extra) => {
+      outcome.conversation_id = conversationIdFrom(extra);
+      const conversationId = conversationIdFrom(extra);
+      // book() is idempotent per conversation; without the platform's id we
+      // cannot book safely, so refuse rather than risk a double booking.
+      if (conversationId === null) {
         outcome.toolFailed = true;
-        outcome.toolError =
-          err instanceof Error ? `${err.name}: ${err.message}` : "unknown";
-        return fail(
-          "Availability could not be checked right now. Please try again shortly.",
-        );
+        outcome.toolError = "missing telnyx_conversation_id";
+        return fail("I can't complete a booking on this line right now.");
       }
+      return runTool(
+        outcome,
+        "The booking could not be made right now. Please try again shortly.",
+        async () => {
+          const result = await deps.hotel.book({
+            conversation_id: conversationId,
+            room_type: args.room_type,
+            check_in: args.check_in,
+            check_out: args.check_out,
+            guest_last_name: args.guest_last_name,
+          });
+          switch (result.status) {
+            case "confirmed": {
+              await rememberCallerBooking(deps, extra, {
+                booking_ref: result.booking_ref,
+                check_in: args.check_in,
+                check_out: args.check_out,
+              });
+              return reply(
+                `Booked: ${ROOM_TYPE_NAMES[args.room_type]}, ${args.check_in} to ${args.check_out}. Your booking reference is ${result.booking_ref}.`,
+                result,
+              );
+            }
+            case "duplicate":
+              return reply(
+                `This call already has booking ${result.booking_ref}. Changes are not possible on this line.`,
+                result,
+              );
+            case "unavailable":
+              return reply(
+                "Sorry, that room is no longer available for those dates.",
+                result,
+              );
+            case "invalid":
+              return reply(INVALID_DATES_TEXT, result);
+          }
+        },
+      );
+    },
+  );
+}
+
+/** Register the booking lookup tool on the freshly built server. */
+function registerGetBooking(
+  server: McpServer,
+  deps: McpDeps,
+  outcome: ToolOutcome,
+): void {
+  server.registerTool(
+    "get_booking",
+    {
+      description:
+        "Look up one Telnyxview Hotel Sydney booking with its booking reference and the guest's last name. Returns the room type, check-in and check-out dates.",
+      inputSchema: getBookingInput,
+    },
+    async (args, extra) => {
+      outcome.conversation_id = conversationIdFrom(extra);
+      return runTool(
+        outcome,
+        "Bookings could not be checked right now. Please try again shortly.",
+        async () => {
+          const result = await deps.hotel.getBooking({
+            booking_ref: normalizeBookingRef(args.booking_ref),
+            guest_last_name: args.guest_last_name,
+          });
+          if (result.status === "not_found") {
+            // Wrong ref and wrong surname answer identically (AGENTS A5).
+            return reply(
+              "I couldn't find a booking with that reference and surname.",
+              result,
+            );
+          }
+          const { booking } = result;
+          return reply(
+            `Your booking ${booking.booking_ref} is a ${ROOM_TYPE_NAMES[booking.room_type]}, checking in ${booking.check_in} and checking out ${booking.check_out}.`,
+            result,
+          );
+        },
+      );
     },
   );
 }
@@ -214,6 +419,8 @@ export async function handleMcp(
   };
   const server = new McpServer({ name: SERVER_NAME, version: SERVER_VERSION });
   registerCheckAvailability(server, deps, outcome);
+  registerBookRoom(server, deps, outcome);
+  registerGetBooking(server, deps, outcome);
   try {
     const transport = new WebStandardStreamableHTTPServerTransport({
       sessionIdGenerator: undefined,

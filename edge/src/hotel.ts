@@ -22,7 +22,7 @@ const MS_PER_DAY = 86_400_000;
 
 type RoomType = keyof typeof ROOM_TYPES;
 
-const ALL_ROOM_TYPES = Object.keys(ROOM_TYPES) as RoomType[];
+export const ALL_ROOM_TYPES = Object.keys(ROOM_TYPES) as RoomType[];
 
 /** One confirmed booking as stored in the Actor state (docs/contracts.md). */
 type Booking = {
