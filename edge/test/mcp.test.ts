@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handleMcp, type McpDeps, type McpHotel } from "../src/mcp";
+import { TimeoutError } from "../src/timeout";
 
 const TOKEN = "mcp-bearer-token-only-for-tests";
 const MCP_URL = "https://telnyxview-hotel.example/mcp";
@@ -77,8 +78,12 @@ function fakeHotel(
 }
 
 /** Dependency stub over a fake hotel; the bearer token is always explicit. */
-function depsWith(hotel: McpHotel, bearerToken: string | undefined): McpDeps {
-  return { hotel, bearerToken };
+function depsWith(
+  hotel: McpHotel,
+  bearerToken: string | undefined,
+  readBookingFlag: McpDeps["readBookingFlag"] = async () => "true",
+): McpDeps {
+  return { hotel, bearerToken, readBookingFlag };
 }
 
 /** Authorization header with the valid test token, unless overridden. */
@@ -353,6 +358,18 @@ describe("handleMcp", () => {
     for (const line of stdoutLines) {
       expect(line).not.toContain("TV-AB2C");
     }
+  });
+
+  it("never reads the booking flag on an availability check", async () => {
+    const readBookingFlag = vi.fn(async () => "true" as const);
+    await handleMcp(
+      callToolRequest("check_availability", {
+        check_in: "2026-12-25",
+        check_out: "2026-12-27",
+      }),
+      depsWith(fakeHotel(), TOKEN, readBookingFlag),
+    );
+    expect(readBookingFlag).not.toHaveBeenCalled();
   });
 
   it("logs an all-sold-out availability check as unavailable", async () => {
@@ -632,6 +649,134 @@ describe("handleMcp", () => {
     ).toMatchObject({ outcome: "tool_error" });
   });
 
+  it("answers a book timeout with an error text asking for one retry with the same details", async () => {
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(
+        fakeHotel({
+          book: vi.fn(async (_input: unknown): Promise<Book> => {
+            throw new TimeoutError("hotel.book timed out after 5000ms");
+          }),
+        }),
+        TOKEN,
+      ),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBe(true);
+    expect(textBlocks(result)[0]?.text).toBe(
+      "The booking request timed out before the hotel answered. Call book_room once more with exactly the same details; if the first attempt went through, the retry returns the same booking.",
+    );
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "book_room",
+      outcome: "tool_error",
+      conversation_id: CONVERSATION_ID,
+    });
+  });
+
+  it("keeps the generic apology for a non-timeout error from a tool that has timeout text", async () => {
+    // The retry instruction is tied to idempotency: a random actor failure is
+    // not, so its text stays the generic one even inside book_room.
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(
+        fakeHotel({
+          book: vi.fn(async (): Promise<Book> => {
+            throw new Error("actor unreachable");
+          }),
+        }),
+        TOKEN,
+      ),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBe(true);
+    expect(textBlocks(result)[0]?.text).toBe(
+      "The booking could not be made right now. Please try again shortly.",
+    );
+  });
+
+  it("does not call the actor and answers with the paused text when the flag is false", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(fakeHotel({ book }), TOKEN, async () => "false"),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(book).not.toHaveBeenCalled();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "New bookings are paused today. I can still look up an existing booking.",
+    );
+    expect(result.structuredContent).toMatchObject({ status: "paused" });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "book_room",
+      outcome: "paused",
+      conversation_id: CONVERSATION_ID,
+    });
+  });
+
+  it("books when the booking flag is true", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    const readBookingFlag = vi.fn(async () => "true" as const);
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(fakeHotel({ book }), TOKEN, readBookingFlag),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(book).toHaveBeenCalledTimes(1);
+    expect(result.structuredContent).toMatchObject({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "book_room",
+      outcome: "confirmed",
+    });
+  });
+
+  it("fails open and books when the flag read degrades to unknown (KV error)", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(fakeHotel({ book }), TOKEN, async () => "unknown"),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(book).toHaveBeenCalledTimes(1);
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "book_room",
+      outcome: "confirmed",
+    });
+  });
+
+  it("reads the flag once per booking with the conversation id and the masked caller", async () => {
+    const readBookingFlag = vi.fn(async () => "true" as const);
+    await handleMcp(
+      callToolRequest("book_room", stayArgs(), { caller: "+61 491 570 006" }),
+      depsWith(fakeHotel(), TOKEN, readBookingFlag),
+    );
+    await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(fakeHotel(), TOKEN, readBookingFlag),
+    );
+    expect(readBookingFlag).toHaveBeenCalledTimes(2);
+    expect(readBookingFlag).toHaveBeenNthCalledWith(
+      1,
+      CONVERSATION_ID,
+      "***006",
+    );
+    expect(readBookingFlag).toHaveBeenNthCalledWith(2, CONVERSATION_ID, null);
+  });
+
   it("answers a found get_booking call with room, dates and reference", async () => {
     const response = await handleMcp(
       callToolRequest("get_booking", {
@@ -746,6 +891,7 @@ describe("handleMcp", () => {
         })),
       }),
       bearerToken: TOKEN,
+      readBookingFlag: async () => "true",
       rememberGuest,
     };
   }
@@ -781,6 +927,7 @@ describe("handleMcp", () => {
           })),
         }),
         bearerToken: TOKEN,
+        readBookingFlag: async () => "true",
         rememberGuest,
       },
     );
@@ -792,7 +939,12 @@ describe("handleMcp", () => {
     const rememberGuest = vi.fn(async () => {});
     const response = await handleMcp(
       callToolRequest("book_room", stayArgs(), { caller: "+61 491 570 006" }),
-      { hotel: fakeHotel(), bearerToken: TOKEN, rememberGuest },
+      {
+        hotel: fakeHotel(),
+        bearerToken: TOKEN,
+        readBookingFlag: async () => "true",
+        rememberGuest,
+      },
     );
     await jsonRpcResult(response);
     expect(rememberGuest).not.toHaveBeenCalled();
@@ -854,8 +1006,70 @@ describe("handleMcp", () => {
       expect(getBooking).toHaveBeenLastCalledWith({
         booking_ref: "TV-ABCD",
         guest_last_name: SURNAME,
+        conversation_id: CONVERSATION_ID,
       });
       expect(textBlocks(result)[0]?.text).toBe(expectedText);
     }
+  });
+
+  it("passes the conversation id into the availability and lookup actor calls for tracing", async () => {
+    const availability = vi.fn(
+      async (_input: unknown): Promise<Availability> => AVAILABLE_ALL_TYPES,
+    );
+    const getBooking = vi.fn(async (_input: unknown): Promise<GetBooking> => ({
+      status: "not_found",
+    }));
+    const deps = depsWith(fakeHotel({ availability, getBooking }), TOKEN);
+
+    await handleMcp(
+      callToolRequest("check_availability", {
+        check_in: "2026-12-25",
+        check_out: "2026-12-27",
+      }),
+      deps,
+    );
+    await handleMcp(
+      callToolRequest("get_booking", {
+        booking_ref: "TV-AB2C",
+        guest_last_name: SURNAME,
+      }),
+      deps,
+    );
+
+    expect(availability).toHaveBeenCalledWith({
+      check_in: "2026-12-25",
+      check_out: "2026-12-27",
+      room_type: null,
+      conversation_id: CONVERSATION_ID,
+    });
+    expect(getBooking).toHaveBeenCalledWith({
+      booking_ref: "TV-AB2C",
+      guest_last_name: SURNAME,
+      conversation_id: CONVERSATION_ID,
+    });
+  });
+
+  it("passes a null conversation id into the actor calls when _meta carries none", async () => {
+    const availability = vi.fn(
+      async (_input: unknown): Promise<Availability> => AVAILABLE_ALL_TYPES,
+    );
+    const response = await handleMcp(
+      callToolRequest(
+        "check_availability",
+        {
+          check_in: "2026-12-25",
+          check_out: "2026-12-27",
+        },
+        { conversationId: null },
+      ),
+      depsWith(fakeHotel({ availability }), TOKEN),
+    );
+    await jsonRpcResult(response);
+    expect(availability).toHaveBeenCalledWith({
+      check_in: "2026-12-25",
+      check_out: "2026-12-27",
+      room_type: null,
+      conversation_id: null,
+    });
   });
 });

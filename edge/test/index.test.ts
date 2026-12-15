@@ -1,4 +1,12 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import { createApp, type AppDeps } from "../src/index";
 import { FLAG_BOOKING_ENABLED } from "../src/keys";
 import { createTestSigner, type TestSigner } from "./sign";
@@ -99,6 +107,64 @@ function appWithoutKey(cause: "secret_missing" | "secret_read_failed") {
 
 function post(body: string, headers?: Headers): Request {
   return new Request(WEBHOOK_URL, { method: "POST", body, headers });
+}
+
+/** Surname the MCP tools tests book under; no log line may ever contain it. */
+const SURNAME = "Vasquez";
+
+/** Conversation id the app-level MCP requests carry in _meta. */
+const MCP_CONVERSATION_ID = "conv-m-1";
+
+/** Caller the app-level MCP requests carry in _meta. */
+const MCP_CALLER = "+61491570006";
+
+/** A JSON-RPC tools/call POST against /mcp, authorized with the app's test token. */
+function mcpToolCallRequest(
+  name: string,
+  args: Record<string, unknown>,
+): Request {
+  return new Request("https://edge.example.com/mcp", {
+    method: "POST",
+    headers: {
+      authorization: "Bearer mcp-bearer-test-token",
+      accept: "application/json, text/event-stream",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name,
+        arguments: args,
+        _meta: {
+          telnyx_conversation_id: MCP_CONVERSATION_ID,
+          caller: MCP_CALLER,
+        },
+      },
+    }),
+  });
+}
+
+/** The stay the app-level book_room calls ask for; inside the fixed window. */
+function mcpStayArgs(): Record<string, unknown> {
+  return {
+    room_type: "DELUXE_KING",
+    check_in: "2026-12-25",
+    check_out: "2026-12-27",
+    guest_last_name: SURNAME,
+  };
+}
+
+/** The JSON-RPC result of a tools/call response body. */
+async function mcpResult(
+  response: Response,
+): Promise<{ isError?: boolean; content?: { text: string }[] }> {
+  const body = (await response.json()) as {
+    result?: { isError?: boolean; content?: { text: string }[] };
+  };
+  expect(body.result).toBeDefined();
+  return body.result ?? {};
 }
 
 describe("route table", () => {
@@ -313,6 +379,8 @@ describe("webhook logging", () => {
         "outcome",
         "latency_ms",
         "error",
+        "booking_enabled",
+        "guest_status",
       ]);
     }
     const kvLines = parsed.filter((entry) => entry.event === "kv.read");
@@ -324,14 +392,19 @@ describe("webhook logging", () => {
       "cs-77",
       "cs-77",
     ]);
+    // Only the webhook line carries the computed variables; the raw phone never appears.
+    expect(kvLines.every((entry) => entry.guest_status === null)).toBe(true);
+    expect(kvLines.every((entry) => entry.booking_enabled === null)).toBe(true);
     const webhookLine = parsed[2];
     expect(webhookLine.outcome).toBe("ok");
     expect(webhookLine.conversation_id).toBe("cs-77");
     expect(webhookLine.caller_masked).toBe("***006");
     expect(webhookLine.node).toBe("dynamic_vars");
+    expect(webhookLine.booking_enabled).toBe("true");
+    expect(webhookLine.guest_status).toBe("unknown");
   });
 
-  it("prints the bad-signature line on stderr with the 9 schema keys", async () => {
+  it("prints the bad-signature line on stderr with the 11 schema keys and no computed variables", async () => {
     const lines: string[] = [];
     vi.spyOn(console, "error").mockImplementation((line) =>
       lines.push(String(line)),
@@ -352,8 +425,12 @@ describe("webhook logging", () => {
       "outcome",
       "latency_ms",
       "error",
+      "booking_enabled",
+      "guest_status",
     ]);
     expect(parsed.outcome).toBe("bad_signature");
+    expect(parsed.booking_enabled).toBeNull();
+    expect(parsed.guest_status).toBeNull();
   });
 
   it("keeps the variables and a null caller_masked when telnyx_end_user_target is a number", async () => {
@@ -466,6 +543,9 @@ describe("webhook logging", () => {
     expect(parsed.outcome).toBe("ok");
     expect(parsed.error).toBe("missing_ids");
     expect(parsed.conversation_id).toBeNull();
+    // The reads still ran and their results ride along for observability.
+    expect(parsed.booking_enabled).toBe("true");
+    expect(parsed.guest_status).toBe("unknown");
   });
 });
 
@@ -675,5 +755,251 @@ describe("guest status", () => {
       .find((entry) => entry.node === "guest");
     expect(guestLine?.outcome).toBe("kv_error");
     expect(guestLine?.error).toBe("secret_missing");
+  });
+});
+
+describe("actor call timeouts", () => {
+  /** Log lines captured from stdout and stderr together, parsed, in order. */
+  let stdoutLines: string[];
+  let stderrLines: string[];
+
+  beforeEach(() => {
+    stdoutLines = [];
+    stderrLines = [];
+    vi.spyOn(console, "log").mockImplementation((line) =>
+      stdoutLines.push(String(line)),
+    );
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      stderrLines.push(String(line)),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    // Neither the guest surname nor the caller number may reach a log line.
+    for (const line of [...stdoutLines, ...stderrLines]) {
+      expect(line).not.toContain(SURNAME);
+      expect(line).not.toContain("61491570006");
+    }
+  });
+
+  /** Parsed lines carrying the given event, stdout and stderr together. */
+  function parsedLinesFor(event: string): Record<string, unknown>[] {
+    return [...stdoutLines, ...stderrLines]
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((entry) => entry.event === event);
+  }
+
+  /**
+   * Run one app fetch under faked setTimeout/clearTimeout and advance the
+   * clock past a withTimeout deadline, bounded so a broken test fails
+   * instead of spinning forever.
+   */
+  async function fetchPastTimeout(
+    buildRequest: () => Request,
+    hotel: AppDeps["hotel"],
+    advanceMs: number,
+  ): Promise<Response> {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pending = appWithKey(kvReturning("true"), { hotel }).fetch(
+        buildRequest(),
+      );
+      for (let turn = 0; vi.getTimerCount() !== 1 && turn < 500; turn += 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      expect(vi.getTimerCount()).toBe(1);
+      await vi.advanceTimersByTimeAsync(advanceMs);
+      return await pending;
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it("answers an isError book_room result and logs the timeout when the actor hangs", async () => {
+    const response = await fetchPastTimeout(
+      () => mcpToolCallRequest("book_room", mcpStayArgs()),
+      {
+        ...fakeHotel(),
+        book: () => new Promise<never>(() => {}),
+      },
+      5000,
+    );
+
+    expect(response.status).toBe(200);
+    const result = await mcpResult(response);
+    expect(result.isError).toBe(true);
+    expect(result.content?.[0]?.text).toBe(
+      "The booking request timed out before the hotel answered. Call book_room once more with exactly the same details; if the first attempt went through, the retry returns the same booking.",
+    );
+
+    const toolLines = parsedLinesFor("mcp.tool");
+    expect(toolLines).toHaveLength(1);
+    expect(toolLines[0]).toMatchObject({
+      level: "error",
+      node: "book_room",
+      outcome: "tool_error",
+      conversation_id: MCP_CONVERSATION_ID,
+    });
+    const requestLines = parsedLinesFor("mcp.request");
+    expect(requestLines).toHaveLength(1);
+    expect(requestLines[0].outcome).toBe("tool_error");
+    expect(String(requestLines[0].error)).toBe(
+      "TimeoutError: hotel.book timed out after 5000ms",
+    );
+  });
+
+  it("answers an isError check_availability result when the actor hangs past the read budget", async () => {
+    const response = await fetchPastTimeout(
+      () =>
+        mcpToolCallRequest("check_availability", {
+          check_in: "2026-12-25",
+          check_out: "2026-12-27",
+        }),
+      {
+        ...fakeHotel(),
+        availability: () => new Promise<never>(() => {}),
+      },
+      3000,
+    );
+
+    expect(response.status).toBe(200);
+    const result = await mcpResult(response);
+    expect(result.isError).toBe(true);
+    expect(result.content?.[0]?.text).toBe(
+      "Availability could not be checked right now. Please try again shortly.",
+    );
+    expect(String(parsedLinesFor("mcp.request")[0].error)).toBe(
+      "TimeoutError: hotel.availability timed out after 3000ms",
+    );
+  });
+
+  it("answers an isError get_booking result when the actor hangs past the read budget", async () => {
+    const response = await fetchPastTimeout(
+      () =>
+        mcpToolCallRequest("get_booking", {
+          booking_ref: "TV-AB2C",
+          guest_last_name: SURNAME,
+        }),
+      {
+        ...fakeHotel(),
+        getBooking: () => new Promise<never>(() => {}),
+      },
+      3000,
+    );
+
+    expect(response.status).toBe(200);
+    const result = await mcpResult(response);
+    expect(result.isError).toBe(true);
+    expect(result.content?.[0]?.text).toBe(
+      "Bookings could not be checked right now. Please try again shortly.",
+    );
+    expect(String(parsedLinesFor("mcp.request")[0].error)).toBe(
+      "TimeoutError: hotel.getBooking timed out after 3000ms",
+    );
+  });
+});
+
+describe("book_room booking switch", () => {
+  let stdoutLines: string[];
+  let stderrLines: string[];
+
+  beforeEach(() => {
+    stdoutLines = [];
+    stderrLines = [];
+    vi.spyOn(console, "log").mockImplementation((line) =>
+      stdoutLines.push(String(line)),
+    );
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      stderrLines.push(String(line)),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const line of [...stdoutLines, ...stderrLines]) {
+      expect(line).not.toContain(SURNAME);
+      expect(line).not.toContain("TV-AB2C");
+    }
+  });
+
+  /** Parsed log lines, both streams, in order. */
+  function parsedLines(): Record<string, unknown>[] {
+    return [...stdoutLines, ...stderrLines].map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+  }
+
+  it("does not book and answers with the paused text when the flag reads false", async () => {
+    const book = vi.fn(async () => ({
+      status: "confirmed" as const,
+      booking_ref: "TV-AB2C",
+    }));
+    const response = await appWithKey(kvSplit("false", null), {
+      hotel: { ...fakeHotel(), book },
+    }).fetch(mcpToolCallRequest("book_room", mcpStayArgs()));
+
+    expect(response.status).toBe(200);
+    const result = await mcpResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(result.content?.[0]?.text).toBe(
+      "New bookings are paused today. I can still look up an existing booking.",
+    );
+    expect(book).not.toHaveBeenCalled();
+
+    const toolLines = parsedLines().filter(
+      (entry) => entry.event === "mcp.tool",
+    );
+    expect(toolLines).toHaveLength(1);
+    expect(toolLines[0]).toMatchObject({
+      level: "info",
+      node: "book_room",
+      outcome: "paused",
+      conversation_id: MCP_CONVERSATION_ID,
+    });
+  });
+
+  it("fails open and books when the flag kv read throws, logging the kv error", async () => {
+    const book = vi.fn(async () => ({
+      status: "confirmed" as const,
+      booking_ref: "TV-AB2C",
+    }));
+    const kv: AppDeps["kv"] = {
+      get: async (key) => {
+        if (key === FLAG_BOOKING_ENABLED) {
+          throw new Error("kv down");
+        }
+        return null;
+      },
+      put: async () => undefined,
+    };
+    const response = await appWithKey(kv, {
+      hotel: { ...fakeHotel(), book },
+    }).fetch(mcpToolCallRequest("book_room", mcpStayArgs()));
+
+    expect(response.status).toBe(200);
+    const result = await mcpResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(book).toHaveBeenCalledTimes(1);
+
+    const flagLines = parsedLines().filter(
+      (entry) => entry.event === "kv.read" && entry.node === "flag",
+    );
+    expect(flagLines).toHaveLength(1);
+    expect(flagLines[0]).toMatchObject({
+      level: "error",
+      outcome: "kv_error",
+      conversation_id: MCP_CONVERSATION_ID,
+      caller_masked: "***006",
+    });
+    expect(String(flagLines[0].error)).toContain("kv down");
+    expect(parsedLines().filter((entry) => entry.event === "mcp.tool")).toEqual(
+      [
+        expect.objectContaining({
+          node: "book_room",
+          outcome: "confirmed",
+        }),
+      ],
+    );
   });
 });

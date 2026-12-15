@@ -2,9 +2,11 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import type { BookingFlag } from "./flag";
 import { ALL_ROOM_TYPES, type HotelInventory } from "./hotel";
 import type { GuestRecord } from "./guest";
-import { log, type Outcome } from "./log";
+import { log, maskPhone, type Outcome } from "./log";
+import { TimeoutError } from "./timeout";
 
 /** Server identity the initialize response announces (Implementation). */
 const SERVER_NAME = "telnyxview-hotel";
@@ -30,6 +32,15 @@ export type McpHotel = Pick<
 export interface McpDeps {
   hotel: McpHotel;
   bearerToken: string | undefined;
+  /**
+   * Server-side booking switch for book_room (AGENTS D3): "false" pauses new
+   * bookings before the Actor is called; "true" and "unknown" both book,
+   * the same fail-open policy as the webhook's default.
+   */
+  readBookingFlag: (
+    conversationId: string | null,
+    callerMasked: string | null,
+  ) => Promise<BookingFlag>;
   /** Optional guest-index writer (edge/src/guest.ts); undefined skips storing. */
   rememberGuest?: (callerPhone: string, booking: GuestRecord) => Promise<void>;
 }
@@ -57,7 +68,8 @@ type ToolOutcome = {
 type AvailabilityLabel = "available" | "unavailable" | "invalid";
 
 /** Result labels book_room may write on its mcp.tool line (I-5). */
-type BookLabel = "confirmed" | "duplicate" | "unavailable" | "invalid";
+type BookLabel =
+  "confirmed" | "duplicate" | "unavailable" | "invalid" | "paused";
 
 /** Result labels get_booking may write on its mcp.tool line (I-5). */
 type LookupLabel = "found" | "not_found" | "invalid";
@@ -188,11 +200,14 @@ function logToolCall(
 /**
  * Run one tool body: an exception becomes an isError result with the given
  * text and the label tool_error on the tool line, never a 500 to the caller.
+ * A TimeoutError answers with timeoutText when given, so book_room can ask
+ * the assistant for one idempotent replay instead of a generic apology.
  */
 async function runTool<L extends Outcome>(
   outcome: ToolOutcome,
   failureText: string,
   body: () => Promise<ToolAnswer<L>>,
+  timeoutText?: string,
 ): Promise<ToolAnswer<L | "tool_error">> {
   try {
     return await body();
@@ -201,7 +216,11 @@ async function runTool<L extends Outcome>(
     outcome.toolFailed = true;
     outcome.toolError =
       err instanceof Error ? `${err.name}: ${err.message}` : "unknown";
-    return { label: "tool_error", response: fail(failureText) };
+    const isTimeout = err instanceof TimeoutError && timeoutText !== undefined;
+    return {
+      label: "tool_error",
+      response: fail(isTimeout ? timeoutText : failureText),
+    };
   }
 }
 
@@ -282,6 +301,18 @@ const getBookingInput = {
 const INVALID_DATES_TEXT =
   "Those dates do not work for a stay: check-in must be today or later, and check-out within the next 30 days.";
 
+/** The server-side pause answer; a normal result, because nothing failed (KV flag false). */
+const BOOKING_PAUSED_TEXT =
+  "New bookings are paused today. I can still look up an existing booking.";
+
+/**
+ * A book timeout is recoverable: book() is idempotent per conversation_id, so
+ * one replay with the same arguments returns the first booking instead of a
+ * second one, whether or not the first attempt landed.
+ */
+const BOOK_TIMEOUT_TEXT =
+  "The booking request timed out before the hotel answered. Call book_room once more with exactly the same details; if the first attempt went through, the retry returns the same booking.";
+
 /** Register the availability tool on the freshly built server. */
 function registerCheckAvailability(
   server: McpServer,
@@ -297,7 +328,8 @@ function registerCheckAvailability(
     },
     async (args, extra) => {
       const startedAt = Date.now();
-      outcome.conversation_id = conversationIdFrom(extra);
+      const conversationId = conversationIdFrom(extra);
+      outcome.conversation_id = conversationId;
       const answer = await runTool(
         outcome,
         "Availability could not be checked right now. Please try again shortly.",
@@ -306,6 +338,8 @@ function registerCheckAvailability(
             check_in: args.check_in,
             check_out: args.check_out,
             room_type: args.room_type ?? null,
+            // Trace-only: the same id the mcp.tool line logs (AGENTS A5).
+            conversation_id: conversationId,
           });
           if (result.status === "invalid") {
             return {
@@ -361,6 +395,19 @@ function registerBookRoom(
         outcome,
         "The booking could not be made right now. Please try again shortly.",
         async (): Promise<ToolAnswer<BookLabel>> => {
+          // The workflow routes on the flag, but nodes cannot gate tools
+          // (AGENTS D5), so the server enforces the switch too: "false"
+          // means no booking call at all, while a failed read fails open.
+          const flag = await deps.readBookingFlag(
+            conversationId,
+            maskPhone(callerFrom(extra)),
+          );
+          if (flag === "false") {
+            return {
+              label: "paused",
+              response: reply(BOOKING_PAUSED_TEXT, { status: "paused" }),
+            };
+          }
           const result = await deps.hotel.book({
             conversation_id: conversationId,
             room_type: args.room_type,
@@ -406,6 +453,7 @@ function registerBookRoom(
               };
           }
         },
+        BOOK_TIMEOUT_TEXT,
       );
       logToolCall(
         "book_room",
@@ -433,7 +481,8 @@ function registerGetBooking(
     },
     async (args, extra) => {
       const startedAt = Date.now();
-      outcome.conversation_id = conversationIdFrom(extra);
+      const conversationId = conversationIdFrom(extra);
+      outcome.conversation_id = conversationId;
       const answer = await runTool(
         outcome,
         "Bookings could not be checked right now. Please try again shortly.",
@@ -442,6 +491,8 @@ function registerGetBooking(
           const result = await deps.hotel.getBooking({
             booking_ref: bookingRef,
             guest_last_name: args.guest_last_name,
+            // Trace-only: the same id the mcp.tool line logs (AGENTS A5).
+            conversation_id: conversationId,
           });
           if (result.status === "not_found") {
             // Wrong ref and wrong surname answer identically (AGENTS A5).

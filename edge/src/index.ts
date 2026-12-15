@@ -1,5 +1,6 @@
 import { env } from "@telnyx/edge-runtime";
 import { z } from "zod";
+import { readBookingFlag } from "./flag";
 import {
   guestHmac,
   guestStatus,
@@ -35,6 +36,36 @@ export type HotelClient = Pick<
 > & {
   ping(): Promise<"ok">;
 };
+
+/** Read-only Actor calls share one budget; a hung Actor must not stall the tools (AGENTS C2). */
+const ACTOR_READ_TIMEOUT_MS = 3000;
+
+/** book() gets a longer budget: its idempotency by conversation_id makes one timed-out try recoverable. */
+const ACTOR_BOOK_TIMEOUT_MS = 5000;
+
+/**
+ * Wrap every HotelInventory call with its RPC budget; ping stays bare
+ * because the /health/deep probe already runs under its own shorter budget.
+ */
+function withActorTimeouts(hotel: HotelClient): HotelClient {
+  return {
+    availability: (input) =>
+      withTimeout(
+        hotel.availability(input),
+        ACTOR_READ_TIMEOUT_MS,
+        "hotel.availability",
+      ),
+    getBooking: (input) =>
+      withTimeout(
+        hotel.getBooking(input),
+        ACTOR_READ_TIMEOUT_MS,
+        "hotel.getBooking",
+      ),
+    book: (input) =>
+      withTimeout(hotel.book(input), ACTOR_BOOK_TIMEOUT_MS, "hotel.book"),
+    ping: () => hotel.ping(),
+  };
+}
 
 /** Dependencies injected into the app so route handling stays testable. */
 export interface AppDeps {
@@ -111,17 +142,20 @@ function shortError(err: unknown): string {
 export function createApp(deps: AppDeps): {
   fetch(req: Request): Promise<Response>;
 } {
+  // Every tool-facing Actor call leaves through the budget wrapper, so a
+  // hung RPC degrades to a tool error instead of stalling the caller.
+  const budgeted: AppDeps = { ...deps, hotel: withActorTimeouts(deps.hotel) };
   const routes: Route[] = [
     {
       method: "POST",
       path: "/webhook/dynamic-vars",
-      handler: (req) => handleDynamicVars(req, deps),
+      handler: (req) => handleDynamicVars(req, budgeted),
     },
     // Exact route first: /health/deep must not fall into the /health subtree.
     {
       method: "GET",
       path: "/health/deep",
-      handler: () => handleHealthDeep(deps),
+      handler: () => handleHealthDeep(budgeted),
     },
     // Liveness answers before any binding is read, so a broken KV cannot
     // fail the platform's /health/liveness and /health/readiness probes (AGENTS A8).
@@ -135,7 +169,7 @@ export function createApp(deps: AppDeps): {
       // Every method reaches handleMcp; it rejects anything but POST itself.
       method: "*",
       path: "/mcp",
-      handler: (req) => handleMcpRequest(req, deps),
+      handler: (req) => handleMcpRequest(req, budgeted),
     },
   ];
 
@@ -218,51 +252,6 @@ async function probeDependency(
 }
 
 /**
- * Read the human-set booking flag and normalize it to "true"/"false"/"unknown";
- * any failure degrades to "unknown" instead of throwing (AGENTS D1).
- */
-async function readBookingFlag(
-  kv: AppDeps["kv"],
-  conversationId: string | null,
-  callerMasked: string | null,
-): Promise<string> {
-  const startedAt = Date.now();
-  try {
-    const value = await withTimeout(
-      kv.get(FLAG_BOOKING_ENABLED, { type: "json" }),
-      2500,
-      "kv.flag",
-    );
-    log("kv.read", {
-      level: "info",
-      conversation_id: conversationId,
-      caller_masked: callerMasked,
-      node: "flag",
-      outcome: "ok",
-      latency_ms: Date.now() - startedAt,
-    });
-    if (value === "true" || value === true) {
-      return "true";
-    }
-    if (value === "false" || value === false) {
-      return "false";
-    }
-    return "unknown";
-  } catch (err) {
-    log("kv.read", {
-      level: "error",
-      conversation_id: conversationId,
-      caller_masked: callerMasked,
-      node: "flag",
-      outcome: "kv_error",
-      latency_ms: Date.now() - startedAt,
-      error: shortError(err),
-    });
-    return "unknown";
-  }
-}
-
-/**
  * Look up the caller's guest record and classify it; any failure degrades to
  * "unknown" instead of throwing (AGENTS D1). The result routes and greets only,
  * never authorizes (AGENTS A5).
@@ -272,7 +261,7 @@ async function readGuestStatus(
   callerRaw: string | null,
   conversationId: string | null,
   callerMasked: string | null,
-): Promise<string> {
+): Promise<"new" | "booked" | "in_house" | "unknown"> {
   const phone = normalizePhone(callerRaw);
   if (phone === null) {
     // Nothing identifiable to look up and nothing worth a log line.
@@ -443,6 +432,8 @@ async function handleDynamicVars(
         outcome: "ok",
         error: missingIds ? "missing_ids" : undefined,
         latency_ms: latencyMs(),
+        booking_enabled: bookingEnabled,
+        guest_status: guestStatusValue,
       });
       return Response.json({
         dynamic_variables: {
@@ -490,6 +481,8 @@ async function handleMcpRequest(
   return handleMcp(req, {
     hotel: deps.hotel,
     bearerToken: mcpToken.ok ? mcpToken.key : undefined,
+    readBookingFlag: (conversationId, callerMasked) =>
+      readBookingFlag(deps.kv, conversationId, callerMasked),
     rememberGuest: makeGuestRecorder({
       kv: deps.kv,
       getHmacKey: () => (hmacSecret.ok ? hmacSecret.key : undefined),
