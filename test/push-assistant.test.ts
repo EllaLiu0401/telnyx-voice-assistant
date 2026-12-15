@@ -46,6 +46,14 @@ describe("loadAssistantConfig", () => {
       "Telnyx.Ultra.f786b574-daa5-4673-aa0c-cbe3e8534c02",
     );
     expect(config.voice_settings?.voice_speed).toBe(0.9);
+    expect(config.voice_settings?.tool_call_audio).toEqual({
+      type: "predefined_media",
+      value: "typing",
+      volume: 0.3,
+    });
+    expect((config as Record<string, unknown>).interruption_settings).toEqual({
+      disable_greeting_interruption: true,
+    });
     expect(config.transcription?.model).toBe("deepgram/flux");
     expect(config.transcription?.language).toBe("en");
     expect(config.transcription?.settings?.keyterm).toBe(
@@ -142,10 +150,10 @@ describe("conversation_flow structure", () => {
     ).toBe("intent");
   });
 
-  it("has 14 edges total", () => {
+  it("has 16 edges total", () => {
     const config = loadAssistantConfig(assistantJsonPath);
     const edges = config.conversation_flow.edges ?? [];
-    expect(edges).toHaveLength(14);
+    expect(edges).toHaveLength(16);
   });
 
   it("has exactly one default edge on every speak node with outgoing edges", () => {
@@ -350,6 +358,34 @@ describe("conversation_flow structure", () => {
     expect(pausedEdges[1].condition.type).toBe("llm");
     expect(pausedEdges[1].condition.prompt).toBe(
       "The caller wants to check an existing booking.",
+    );
+  });
+
+  it("has in_house edges in order: wrap_up, booking, lookup", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        start_node_id: string;
+        target: { node_id: string };
+        condition: { type: string; prompt?: string };
+      }
+    >;
+    const houseEdges = edges.filter((e) => e.start_node_id === "in_house");
+    expect(houseEdges).toHaveLength(3);
+
+    expect(houseEdges[0].target.node_id).toBe("wrap_up");
+    expect(houseEdges[0].condition.type).toBe("expression");
+
+    expect(houseEdges[1].target.node_id).toBe("booking");
+    expect(houseEdges[1].condition.type).toBe("llm");
+    expect(houseEdges[1].condition.prompt).toBe(
+      "The caller wants to make a new booking.",
+    );
+
+    expect(houseEdges[2].target.node_id).toBe("lookup");
+    expect(houseEdges[2].condition.type).toBe("llm");
+    expect(houseEdges[2].condition.prompt).toBe(
+      "The caller asks about an existing booking.",
     );
   });
 

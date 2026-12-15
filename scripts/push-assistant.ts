@@ -31,6 +31,18 @@ const assistantConfigSchema = z.object({
     .object({
       voice: z.string().min(1),
       voice_speed: z.number().min(0.6).max(1.5).optional(),
+      tool_call_audio: z
+        .object({
+          type: z.string().min(1),
+          value: z.string().min(1),
+          volume: z.number().min(0).max(1).optional(),
+        })
+        .optional(),
+    })
+    .optional(),
+  interruption_settings: z
+    .object({
+      disable_greeting_interruption: z.boolean().optional(),
     })
     .optional(),
   transcription: z
