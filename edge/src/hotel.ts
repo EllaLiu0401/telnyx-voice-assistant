@@ -186,6 +186,8 @@ const availabilityArgs = z.object({
   check_in: z.iso.date(),
   check_out: z.iso.date(),
   room_type: z.enum(ALL_ROOM_TYPES).nullish(),
+  // Trace-only correlation id from the platform's _meta; never authorization (AGENTS A5).
+  conversation_id: z.string().min(1).nullish(),
 });
 
 /** Booking ref format the hotel issues: TV- plus 4 uppercase base32 chars (docs/contracts.md). */
@@ -196,6 +198,8 @@ const getBookingArgs = z.object({
   // and friends must fail here, before any state lookup (AGENTS A5).
   booking_ref: z.string().regex(BOOKING_REF),
   guest_last_name: z.string().min(1),
+  // Trace-only correlation id from the platform's _meta; never authorization (AGENTS A5).
+  conversation_id: z.string().min(1).nullish(),
 });
 
 export const bookArgs = z.object({
@@ -217,57 +221,135 @@ export class HotelInventory extends StatefulActor {
     return new Date();
   }
 
-  /** Availability per room type for a stay; invalid input or stays outside policy get "invalid". */
+  /**
+   * Availability per room type for a stay; invalid input or stays outside
+   * policy get "invalid". One actor.availability line per call, like book.
+   */
   async availability(input: unknown): Promise<AvailabilityResult> {
-    const parsed = availabilityArgs.safeParse(input);
-    if (!parsed.success) {
-      return { status: "invalid" };
+    const startedAt = Date.now();
+    // Only a parsed id is ever logged, so an unparseable input logs null.
+    let traceId: string | null = null;
+    try {
+      const parsed = availabilityArgs.safeParse(input);
+      if (!parsed.success) {
+        log("actor.availability", {
+          level: "warn",
+          node: "hotel",
+          outcome: "bad_payload",
+          latency_ms: Date.now() - startedAt,
+        });
+        return { status: "invalid" };
+      }
+      const { check_in, check_out, room_type, conversation_id } = parsed.data;
+      traceId = conversation_id ?? null;
+      if (!validStay(check_in, check_out, todayInSydney(this.now()))) {
+        log("actor.availability", {
+          level: "info",
+          conversation_id: traceId,
+          node: "hotel",
+          outcome: "invalid",
+          latency_ms: Date.now() - startedAt,
+        });
+        return { status: "invalid" };
+      }
+      const state = await readState(this.ctx.storage);
+      const nights = nightsBetween(check_in, check_out);
+      const types = room_type ? [room_type] : ALL_ROOM_TYPES;
+      log("actor.availability", {
+        level: "info",
+        conversation_id: traceId,
+        node: "hotel",
+        outcome: "ok",
+        latency_ms: Date.now() - startedAt,
+      });
+      return {
+        status: "ok",
+        rooms: types.map((type) => ({
+          room_type: type,
+          available: minFreeRooms(state, check_in, nights, type),
+          price_per_night: ROOM_TYPES[type],
+          total: ROOM_TYPES[type] * nights,
+        })),
+      };
+    } catch (err) {
+      log("actor.availability", {
+        level: "error",
+        conversation_id: traceId,
+        node: "hotel",
+        outcome: "actor_error",
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
+        latency_ms: Date.now() - startedAt,
+      });
+      throw err;
     }
-    const { check_in, check_out, room_type } = parsed.data;
-    if (!validStay(check_in, check_out, todayInSydney(this.now()))) {
-      return { status: "invalid" };
-    }
-    const state = await readState(this.ctx.storage);
-    const nights = nightsBetween(check_in, check_out);
-    const types = room_type ? [room_type] : ALL_ROOM_TYPES;
-    return {
-      status: "ok",
-      rooms: types.map((type) => ({
-        room_type: type,
-        available: minFreeRooms(state, check_in, nights, type),
-        price_per_night: ROOM_TYPES[type],
-        total: ROOM_TYPES[type] * nights,
-      })),
-    };
   }
 
-  /** Look up a booking; ref and surname together, or the answer is not_found (AGENTS A5). */
+  /**
+   * Look up a booking; ref and surname together, or the answer is not_found
+   * (AGENTS A5). One actor.get_booking line per call, like book.
+   */
   async getBooking(input: unknown): Promise<GetBookingResult> {
-    const parsed = getBookingArgs.safeParse(input);
-    if (!parsed.success) {
-      return { status: "not_found" };
+    const startedAt = Date.now();
+    // Only a parsed id is ever logged, so an unparseable input logs null.
+    let traceId: string | null = null;
+    try {
+      const parsed = getBookingArgs.safeParse(input);
+      if (!parsed.success) {
+        log("actor.get_booking", {
+          level: "warn",
+          node: "hotel",
+          outcome: "bad_payload",
+          latency_ms: Date.now() - startedAt,
+        });
+        return { status: "not_found" };
+      }
+      const { booking_ref, guest_last_name, conversation_id } = parsed.data;
+      traceId = conversation_id ?? null;
+      const booking = own(
+        (await readState(this.ctx.storage)).bookings,
+        booking_ref,
+      );
+      if (
+        booking === undefined ||
+        !sameName(booking.guest_last_name, guest_last_name)
+      ) {
+        // Same answer for unknown ref and wrong surname: nothing to leak.
+        log("actor.get_booking", {
+          level: "info",
+          conversation_id: traceId,
+          node: "hotel",
+          outcome: "not_found",
+          latency_ms: Date.now() - startedAt,
+        });
+        return { status: "not_found" };
+      }
+      log("actor.get_booking", {
+        level: "info",
+        conversation_id: traceId,
+        node: "hotel",
+        outcome: "ok",
+        latency_ms: Date.now() - startedAt,
+      });
+      return {
+        status: "found",
+        booking: {
+          booking_ref: booking.booking_ref,
+          room_type: booking.room_type,
+          check_in: booking.check_in,
+          check_out: booking.check_out,
+        },
+      };
+    } catch (err) {
+      log("actor.get_booking", {
+        level: "error",
+        conversation_id: traceId,
+        node: "hotel",
+        outcome: "actor_error",
+        error: err instanceof Error ? `${err.name}: ${err.message}` : "unknown",
+        latency_ms: Date.now() - startedAt,
+      });
+      throw err;
     }
-    const { booking_ref, guest_last_name } = parsed.data;
-    const booking = own(
-      (await readState(this.ctx.storage)).bookings,
-      booking_ref,
-    );
-    if (
-      booking === undefined ||
-      !sameName(booking.guest_last_name, guest_last_name)
-    ) {
-      // Same answer for unknown ref and wrong surname: nothing to leak.
-      return { status: "not_found" };
-    }
-    return {
-      status: "found",
-      booking: {
-        booking_ref: booking.booking_ref,
-        room_type: booking.room_type,
-        check_in: booking.check_in,
-        check_out: booking.check_out,
-      },
-    };
   }
 
   /** Book a stay: the only state write (AGENTS B1), idempotent per conversation_id. */

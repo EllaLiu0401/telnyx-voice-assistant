@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addDays, type BookResult, HotelInventory } from "../src/hotel";
 import { HOTEL_STATE_KEY } from "../src/keys";
 
@@ -420,6 +420,192 @@ describe("HotelInventory book", () => {
     ).rejects.toThrow("booking_ref_exhausted");
     expect(randomSpy).toHaveBeenCalledTimes(5);
     expect(JSON.stringify(await storage.get(HOTEL_STATE_KEY))).toBe(before);
+  });
+});
+
+describe("HotelInventory read logging", () => {
+  let stdoutLines: string[];
+  let stderrLines: string[];
+
+  beforeEach(() => {
+    stdoutLines = [];
+    stderrLines = [];
+    vi.spyOn(console, "log").mockImplementation((line) =>
+      stdoutLines.push(String(line)),
+    );
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      stderrLines.push(String(line)),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Parsed log lines, stdout and stderr together, in order. */
+  function parsedLines(): Record<string, unknown>[] {
+    return [...stdoutLines, ...stderrLines].map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+  }
+
+  /** Hotel whose every storage read fails, so the catch-all logging path runs. */
+  function brokenStorageHotel(): TestHotel {
+    const storage = {
+      get: () => Promise.reject(new Error("storage down")),
+      put: async () => undefined,
+    };
+    return new TestHotel({ storage } as never, {} as never);
+  }
+
+  const ELEVEN_FIELDS = [
+    "ts",
+    "level",
+    "event",
+    "conversation_id",
+    "caller_masked",
+    "node",
+    "outcome",
+    "latency_ms",
+    "error",
+    "booking_enabled",
+    "guest_status",
+  ];
+
+  it("logs one actor.availability ok line carrying the conversation id and all 11 fields", async () => {
+    await emptyHotel().availability({
+      check_in: "2026-12-25",
+      check_out: "2026-12-28",
+      conversation_id: "conv-a-1",
+    });
+
+    expect(stdoutLines).toHaveLength(1);
+    expect(parsedLines()[0]).toEqual(
+      expect.objectContaining({
+        level: "info",
+        event: "actor.availability",
+        conversation_id: "conv-a-1",
+        node: "hotel",
+        outcome: "ok",
+        latency_ms: expect.any(Number),
+        error: null,
+      }),
+    );
+    expect(Object.keys(parsedLines()[0])).toEqual(ELEVEN_FIELDS);
+  });
+
+  it("logs actor.availability invalid for an out-of-policy stay and bad_payload for garbage input", async () => {
+    await emptyHotel().availability({
+      check_in: "2026-12-19",
+      check_out: "2026-12-28",
+      conversation_id: "conv-a-2",
+    });
+    await emptyHotel().availability({ check_in: "nope" });
+
+    const invalidLine = JSON.parse(stdoutLines[0]) as Record<string, unknown>;
+    expect(invalidLine).toMatchObject({
+      level: "info",
+      event: "actor.availability",
+      conversation_id: "conv-a-2",
+      outcome: "invalid",
+    });
+    const parsedError = JSON.parse(stderrLines[0]) as Record<string, unknown>;
+    expect(parsedError).toMatchObject({
+      level: "warn",
+      event: "actor.availability",
+      conversation_id: null,
+      outcome: "bad_payload",
+    });
+  });
+
+  it("logs actor.availability actor_error and rethrows when the storage read fails", async () => {
+    await expect(
+      brokenStorageHotel().availability({
+        check_in: "2026-12-25",
+        check_out: "2026-12-28",
+        conversation_id: "conv-a-3",
+      }),
+    ).rejects.toThrow("storage down");
+
+    expect(stderrLines).toHaveLength(1);
+    expect(parsedLines()[0]).toMatchObject({
+      level: "error",
+      event: "actor.availability",
+      conversation_id: "conv-a-3",
+      outcome: "actor_error",
+    });
+    expect(String(parsedLines()[0].error)).toContain("storage down");
+  });
+
+  it("logs one actor.get_booking line per lookup: ok for found, not_found for missing or wrong surname", async () => {
+    const hotel = await seededHotel();
+    await hotel.getBooking({
+      booking_ref: "TV-ABCD",
+      guest_last_name: "Smith",
+      conversation_id: "conv-g-1",
+    });
+    await hotel.getBooking({
+      booking_ref: "TV-ABCD",
+      guest_last_name: "Jones",
+      conversation_id: "conv-g-1",
+    });
+
+    expect(stdoutLines).toHaveLength(2);
+    expect(parsedLines().map((line) => line.outcome)).toEqual([
+      "ok",
+      "not_found",
+    ]);
+    expect(
+      parsedLines().every((line) => line.conversation_id === "conv-g-1"),
+    ).toBe(true);
+    for (const line of [...stdoutLines, ...stderrLines]) {
+      expect(line).not.toContain("Smith");
+      expect(line).not.toContain("Jones");
+    }
+  });
+
+  it("logs actor.get_booking bad_payload but still answers not_found for a ref outside the format", async () => {
+    const result = await emptyHotel().getBooking({
+      booking_ref: "constructor",
+      guest_last_name: "Smith",
+      conversation_id: "conv-g-2",
+    });
+
+    expect(result).toEqual({ status: "not_found" });
+    expect(stderrLines).toHaveLength(1);
+    expect(parsedLines()[0]).toMatchObject({
+      level: "warn",
+      event: "actor.get_booking",
+      conversation_id: null,
+      node: "hotel",
+      outcome: "bad_payload",
+    });
+  });
+
+  it("logs actor.get_booking actor_error and rethrows when the storage read fails", async () => {
+    await expect(
+      brokenStorageHotel().getBooking({
+        booking_ref: "TV-ABCD",
+        guest_last_name: "Smith",
+        conversation_id: "conv-g-3",
+      }),
+    ).rejects.toThrow("storage down");
+
+    expect(stderrLines).toHaveLength(1);
+    expect(parsedLines()[0]).toMatchObject({
+      level: "error",
+      event: "actor.get_booking",
+      conversation_id: "conv-g-3",
+      outcome: "actor_error",
+    });
+  });
+
+  it("logs a null conversation id when the read calls carry none", async () => {
+    await emptyHotel().availability({
+      check_in: "2026-12-25",
+      check_out: "2026-12-28",
+    });
+    expect(parsedLines()[0].conversation_id).toBeNull();
   });
 });
 
