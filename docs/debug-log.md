@@ -135,3 +135,63 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Evidence: Portal shows the active node per turn; across all of today's calls every booking/lookup turn ran in intent, never in booking or lookup.
 - Fix: the safety rules (spell and read back the surname, read back room/dates/total, explicit yes in a separate turn, read back the reference before get_booking) moved to the global instructions; retest call 11b85ee0 read back then waited for "Yes, that's right" before book_room.
 - Guardrail: rules that must hold before a tool call live in global instructions, not in node instructions.
+
+### 2026-12-15 — I-13: greeting interruption cut off the AI + recording disclosure
+
+- Date: 2026-12-15
+- Symptom: in two calls the caller cut into the opening 0.2–0.5 s in; the greeting stopped at "I'm" / "I'm Anna, the" and the AI identity + call-recording disclosure was never spoken (PH1, FAIL ×2).
+- Signal (log line / metric): conversations 0ddae197 and 7ba479a2, both truncated at the same words; `disable_greeting_interruption=true` was live in the pushed assistant.
+- Hypothesis: Telnyx documents `disable_greeting_interruption` for the assistant greeting; our greeting is a workflow speak node, which it did not protect in two calls.
+- Evidence: PH1 in docs/test-report.md (section 4); conversations 0ddae197, 7ba479a2.
+- Fix: fixed in M8, pending retest (PH1).
+- Guardrail: every call must open with the AI identity + recording disclosure before the first caller turn (AGENTS D4); rerun PH1 after the M8 change.
+
+### 2026-12-15 — I-14: booking_paused prompt did not stop tool calls
+
+- Date: 2026-12-15
+- Symptom: with `booking_enabled="false"` and the call routed to booking_paused, the model still called `check_availability`, and on one call went on through spelling, read-back and yes to `book_room` (PH7, routing PASS / prompt FAIL).
+- Signal (log line / metric): conv 16e25ac9 — `mcp.tool book_room paused` (server-side block), no `actor.book`, no booking reference; conv cf59a7c9 — `check_availability` called inside booking_paused.
+- Hypothesis: MCP tools are callable from every prompt node (node-level `tools: []` does not remove MCP tools — same class as I-11), so the booking_paused prompt alone cannot stop tool calls; the server-side block was the working backstop.
+- Evidence: PH7 and PH7 (server-side) in docs/test-report.md (section 4); conversations cf59a7c9, 16e25ac9.
+- Fix: fixed in M8, pending retest — check_availability is now flag-gated server-side; the booking_paused prompt no longer calls tools.
+- Guardrail: the flag gate lives server-side (defense-in-depth), never only in prompts; PH7 retest must show check_availability refused server-side while the flag is off.
+
+### 2026-12-15 — I-15: guest_status=booked did not trigger the proactive lookup
+
+- Date: 2026-12-15
+- Symptom: a returning guest (`guest_status="booked"`) said "I'm just calling again" twice, and Anna never proactively offered to look up the upcoming booking (PH10, PARTIAL).
+- Signal (log line / metric): conv ac157096 — `webhook.dynamic_vars` computed `guest_status="booked"` correctly; no lookup offered or attempted.
+- Hypothesis: the `{{guest_status}}` rule in the intent prompt did not take effect.
+- Evidence: PH10 in docs/test-report.md (section 4); conversation ac157096.
+- Fix: fixed in M8, pending retest (PH10).
+- Guardrail: PH10 retest must show Anna offering the lookup when guest_status is booked.
+
+### 2026-12-15 — I-16: read-back rules regressed intermittently on voice
+
+- Date: 2026-12-15
+- Symptom: on a phone booking, `book_room` fired 2 s after the caller said "Tyler, t a y l o r" with `guest_last_name:"Tyler"` — no surname read-back, no summary, no yes; on a later lookup the reference was read back once, then skipped on the next two attempts (PH11 FAIL, PH12 PARTIAL).
+- Signal (log line / metric): conv 83b41e19 — `book_room` stored the STT surname 2 s after the corrected spelling; conv d076c0e3 — TV-P4RX + Tyler found, + Taylor not_found (the stored wrong surname propagating).
+- Hypothesis: intermittent regression of the I-1 / I-2 / I-6 rules (moved to global instructions under I-11); the same evening the web call 7ba479a2 followed every rule, so the behavior is unstable rather than a missing rule.
+- Evidence: PH11 and PH12 in docs/test-report.md (section 4); conversations 83b41e19, d076c0e3.
+- Fix: fixed in M8, pending retest (PH11).
+- Guardrail: PH11 retest must repeat the full flow (spell → read back → summary → separate yes); intermittency means a single passing call is not evidence.
+
+### 2026-12-15 — I-17: Edge KV slow and intermittently 503
+
+- Date: 2026-12-15
+- Symptom: KV flag reads took 0.8–2.2 s with one 2.5 s timeout, so one webhook degraded to `unknown` and that greeting started 2.5 s late; `book_room` took 2.2–4.2 s, almost entirely KV (flag read + guest-index write) (PH0, OBS).
+- Signal (log line / metric): `kv.read` timeout line ("kv.flag timed out after 2500ms", conv 0ddae197) and `webhook.dynamic_vars` with `booking_enabled="unknown"`; `mcp.tool book_room` at 4168 ms (conv 4294b863); 7× `/health/deep` 503 between 08:51–09:02Z, all pre-test.
+- Hypothesis: platform-side KV performance, not an application bug; the timeouts and degraded defaults behaved as designed.
+- Evidence: docs/evidence/edge-logs-phone-2026-12-15.json and docs/evidence/edge-invocations-phone-2026-12-15.json; PH0 and PH14 in docs/test-report.md (section 4).
+- Fix: accepted (platform-side; surfaced by `/health/deep` — a positive R5 example).
+- Guardrail: keep the timeouts and degraded defaults (AGENTS D1); a failing `/health/deep` is the early-warning signal for this class of KV degradation.
+
+### 2026-12-15 — I-18: minor routing and log-order issues
+
+- Date: 2026-12-15
+- Symptom: three small issues in one session: the in_house caller's booking request was handled inline by Anna (the `in_house → booking` edge did not fire); goodbyes spoken in intent did not hang up; the "One moment" holding line was timestamped after the tool returned (PH12, I-18, Low).
+- Signal (log line / metric): conversations d076c0e3, 0ddae197, cf59a7c9.
+- Hypothesis: best current explanation: intent has no edge to hangup, so goodbyes keep the call alive; the in_house prompt absorbed the booking request before an LLM edge could fire; the holding-line timestamp is likely a log-order artifact (unconfirmed).
+- Evidence: PH12 and I-18 in docs/test-report.md (section 4); conversations d076c0e3, 0ddae197, cf59a7c9.
+- Fix: accepted.
+- Guardrail: no action planned; if routing nodes change, edges stay deterministic variable comparisons (AGENTS D3).
