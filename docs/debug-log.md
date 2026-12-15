@@ -115,3 +115,23 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Evidence: live web-call tests (finding I-5); edge/src/mcp.ts logged exactly one line per request, and the SDK answers zod-invalid tool args before handlers run, so the handler is the only vantage point for per-tool results.
 - Fix: one `mcp.tool` line per tool call — node = tool name, outcome = a fixed per-tool result set (docs/contracts.md, Log) — alongside the unchanged `mcp.request` line; no surname, phone number or booking reference in the line.
 - Guardrail: per-tool outcomes come only from the fixed sets in docs/contracts.md and the `Outcome` union; a new label must be added to both before it can be logged.
+
+### 2026-12-15 — W11: booking-paused route hung up silently
+
+- Date: 2026-12-15
+- Symptom: with `booking_enabled` false, the caller heard the greeting, then the call hung up; the "bookings are paused" message never played and lookups were impossible.
+- Signal (log line / metric): Portal transcript — greeting 14:40:04 → hangup tool 14:40:14, no paused message in between; Edge webhook log shows `booking_enabled` read ok.
+- Hypothesis: the route was greeting speak → booking_paused speak → hangup, and in a speak → speak chain the second speak message is not played (observed, not confirmed by docs).
+- Evidence: observed live in this call; no docs statement covers speak → speak chaining, so the cause stays unconfirmed (docs/platform-shapes.md, Speak-to-speak chaining).
+- Fix: booking_paused is a prompt node reached from intent after the lookup edge; it explains the pause and offers lookup.
+- Guardrail: workflow tests assert edge order; avoid speak → speak chains (docs/platform-shapes.md).
+
+### 2026-12-15 — I-11: read-back rules never applied
+
+- Date: 2026-12-15
+- Symptom: Anna booked right after "the first one, please" and looked up bookings without reading back the reference, although the booking and lookup nodes said to read back and wait for yes.
+- Signal (log line / metric): Edge `mcp.tool` lines show `book_room`/`get_booking` called from turns that Portal shows ran in the intent node.
+- Hypothesis: MCP tools are callable from every prompt node, so the model called them from intent and the intent → booking / intent → lookup LLM edges never fired.
+- Evidence: Portal shows the active node per turn; across all of today's calls every booking/lookup turn ran in intent, never in booking or lookup.
+- Fix: the safety rules (spell and read back the surname, read back room/dates/total, explicit yes in a separate turn, read back the reference before get_booking) moved to the global instructions; retest call 11b85ee0 read back then waited for "Yes, that's right" before book_room.
+- Guardrail: rules that must hold before a tool call live in global instructions, not in node instructions.
