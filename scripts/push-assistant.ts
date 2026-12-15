@@ -7,6 +7,10 @@ import type {
   AssistantUpdateParams,
   InferenceEmbedding,
 } from "telnyx/resources/ai/assistants";
+import type {
+  McpServerCreateParams,
+  McpServerUpdateParams,
+} from "telnyx/resources/ai/mcp-servers";
 import { telnyx } from "./lib/telnyx";
 
 const assistantConfigSchema = z.object({
@@ -58,6 +62,14 @@ export function findExistingAssistant<T extends { name: string }>(
   return assistants.find((assistant) => assistant.name === name);
 }
 
+/** Returns the first MCP server in `servers` whose name is `name`. */
+export function findExistingMcpServer<T extends { name: string }>(
+  servers: readonly T[],
+  name: string,
+): T | undefined {
+  return servers.find((server) => server.name === name);
+}
+
 /**
  * Replaces every exact string occurrence of `placeholder` with `replacement`
  * inside `config` and re-validates the result.
@@ -98,6 +110,34 @@ export function replaceHangupPlaceholder(
   return validated;
 }
 
+/** Derives the MCP server base URL from the dynamic-variables webhook URL. */
+export function buildMcpServerUrl(webhookUrl: string): string {
+  const url = new URL(webhookUrl);
+  return `${url.origin}/mcp`;
+}
+
+/** Undocumented Telnyx field supported by the API but not in the SDK types. */
+export type McpServerExtraMeta = Record<string, string>;
+
+export type McpServerPayload = McpServerCreateParams & {
+  extra_meta: McpServerExtraMeta;
+};
+
+/** Builds the payload for creating or updating the hotel's MCP server. */
+export function buildMcpServerPayload(
+  url: string,
+  apiKeyRef: string,
+): McpServerPayload {
+  return {
+    name: "telnyxview-hotel-mcp",
+    type: "http",
+    url,
+    api_key_ref: apiKeyRef,
+    allowed_tools: ["check_availability", "book_room", "get_booking"],
+    extra_meta: { caller: "{{telnyx_end_user_target}}" },
+  };
+}
+
 /** Finds or creates the org-level hangup tool and returns its id. */
 async function resolveHangupToolId(): Promise<string> {
   const tools = telnyx.ai.tools.list({
@@ -116,22 +156,70 @@ async function resolveHangupToolId(): Promise<string> {
   return created.id;
 }
 
+/** Requires the MCP_SECRET_REF env var (identifier of a Telnyx integration secret). */
+function requireMcpSecretRef(): string {
+  const ref = process.env.MCP_SECRET_REF;
+  if (!ref) {
+    throw new Error(
+      "MCP_SECRET_REF is not set. It must be the identifier of a Telnyx integration secret.",
+    );
+  }
+  return ref;
+}
+
+/** Finds or creates the hotel MCP server and returns its id. */
+async function resolveMcpServerId(
+  config: AssistantConfig,
+  apiKeyRef: string,
+): Promise<string> {
+  const webhookUrl = config.dynamic_variables_webhook_url;
+  if (!webhookUrl) {
+    throw new Error(
+      "dynamic_variables_webhook_url is required to derive the MCP server URL.",
+    );
+  }
+  const url = buildMcpServerUrl(webhookUrl);
+  const payload = buildMcpServerPayload(url, apiKeyRef);
+
+  const servers = await telnyx.ai.mcpServers.list();
+  for await (const server of servers) {
+    if (server.name === "telnyxview-hotel-mcp") {
+      // extra_meta is undocumented in the SDK types but accepted by the Telnyx API.
+      const updated = await telnyx.ai.mcpServers.update(
+        server.id,
+        payload as McpServerUpdateParams,
+      );
+      return updated.id;
+    }
+  }
+  // extra_meta is undocumented in the SDK types but accepted by the Telnyx API.
+  const created = await telnyx.ai.mcpServers.create(
+    payload as McpServerCreateParams,
+  );
+  return created.id;
+}
+
 /** Creates the assistant on first push and updates it on every push after. */
 async function upsertAssistant(
   config: AssistantConfig,
+  mcpServerId: string,
 ): Promise<InferenceEmbedding> {
   const list = await telnyx.ai.assistants.list();
   const existing = findExistingAssistant(list.data, config.name);
+  const payload = {
+    ...config,
+    mcp_servers: [{ id: mcpServerId }],
+  };
   // The zod schema models nodes and edges as generic records, which is wider
   // than the SDK's param types, so the schema-validated config is cast through
   // `unknown` instead of mirroring every SDK field in zod.
   return existing
     ? await telnyx.ai.assistants.update(
         existing.id,
-        config as unknown as AssistantUpdateParams,
+        payload as unknown as AssistantUpdateParams,
       )
     : await telnyx.ai.assistants.create(
-        config as unknown as AssistantCreateParams,
+        payload as unknown as AssistantCreateParams,
       );
 }
 
@@ -186,16 +274,18 @@ async function main(): Promise<void> {
     "../assistant/assistant.json",
   );
   const config = loadAssistantConfig(configPath);
-  // Resolve the phone number before any write, so a missing or unknown
-  // PHONE_NUMBER fails fast instead of after the live assistant was changed.
+  // Resolve all prerequisites before any write, so a missing env var or
+  // unknown resource fails fast instead of after a live tool was created.
+  const mcpSecretRef = requireMcpSecretRef();
   const phoneNumberId = await findPhoneNumberId(requirePhoneNumber());
   const hangupToolId = await resolveHangupToolId();
+  const mcpServerId = await resolveMcpServerId(config, mcpSecretRef);
   const resolvedConfig = replaceHangupPlaceholder(
     config,
     "HANGUP_TOOL_ID",
     hangupToolId,
   );
-  const assistant = await upsertAssistant(resolvedConfig);
+  const assistant = await upsertAssistant(resolvedConfig, mcpServerId);
   const texmlAppId = requireTexmlAppId(assistant);
   const updated = await bindNumberToTexmlApp(phoneNumberId, texmlAppId);
 

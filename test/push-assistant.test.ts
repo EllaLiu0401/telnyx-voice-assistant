@@ -7,7 +7,10 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 vi.mock("../scripts/lib/telnyx", () => ({ telnyx: {} }));
 
 import {
+  buildMcpServerPayload,
+  buildMcpServerUrl,
   findExistingAssistant,
+  findExistingMcpServer,
   loadAssistantConfig,
   replaceHangupPlaceholder,
 } from "../scripts/push-assistant";
@@ -275,5 +278,68 @@ describe("findExistingAssistant", () => {
     expect(
       findExistingAssistant([], "Telnyxview Hotel Sydney"),
     ).toBeUndefined();
+  });
+});
+
+describe("findExistingMcpServer", () => {
+  const servers = [
+    { id: "m1", name: "Other" },
+    { id: "m2", name: "telnyxview-hotel-mcp" },
+    { id: "m3", name: "telnyxview-hotel-mcp" },
+  ];
+
+  it("returns the first MCP server with a matching name", () => {
+    const found = findExistingMcpServer(servers, "telnyxview-hotel-mcp");
+    expect(found?.id).toBe("m2");
+  });
+
+  it("returns undefined when no server matches", () => {
+    expect(findExistingMcpServer(servers, "Missing")).toBeUndefined();
+  });
+
+  it("returns undefined for an empty list", () => {
+    expect(findExistingMcpServer([], "telnyxview-hotel-mcp")).toBeUndefined();
+  });
+});
+
+describe("buildMcpServerUrl", () => {
+  it("strips the path from a webhook URL and appends /mcp", () => {
+    const url = buildMcpServerUrl(
+      "https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/webhook/dynamic-vars",
+    );
+    expect(url).toBe(
+      "https://telnyxview-hotel-ac31a055-b.telnyxcompute.com/mcp",
+    );
+  });
+
+  it("handles a webhook URL that already ends with a slash", () => {
+    const url = buildMcpServerUrl("https://example.com/webhook/");
+    expect(url).toBe("https://example.com/mcp");
+  });
+
+  it("handles a webhook URL with no path", () => {
+    const url = buildMcpServerUrl("https://example.com");
+    expect(url).toBe("https://example.com/mcp");
+  });
+});
+
+describe("buildMcpServerPayload", () => {
+  it("returns the correct payload with extra_meta", () => {
+    const payload = buildMcpServerPayload(
+      "https://example.com/mcp",
+      "my-secret-ref",
+    );
+    expect(payload.name).toBe("telnyxview-hotel-mcp");
+    expect(payload.type).toBe("http");
+    expect(payload.url).toBe("https://example.com/mcp");
+    expect(payload.api_key_ref).toBe("my-secret-ref");
+    expect(payload.allowed_tools).toEqual([
+      "check_availability",
+      "book_room",
+      "get_booking",
+    ]);
+    expect(payload.extra_meta).toEqual({
+      caller: "{{telnyx_end_user_target}}",
+    });
   });
 });
