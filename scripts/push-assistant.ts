@@ -11,6 +11,7 @@ import type {
   McpServerCreateParams,
   McpServerUpdateParams,
 } from "telnyx/resources/ai/mcp-servers";
+import type { ToolCreateParams } from "telnyx/resources/ai/tools";
 import { telnyx } from "./lib/telnyx";
 
 const assistantConfigSchema = z.object({
@@ -138,6 +139,68 @@ export function buildMcpServerPayload(
   };
 }
 
+/** Builds the payload for creating the org-level hangup tool. */
+export function buildHangupToolPayload(): ToolCreateParams & {
+  hangup: { description: string };
+} {
+  return {
+    display_name: "telnyxview-hangup",
+    type: "hangup",
+    hangup: {
+      description: "End the call after the closing message has been spoken.",
+    },
+  };
+}
+
+/**
+ * The live API returns either a top-level array or `{ data: [...] }`.
+ * Accept either shape and fall back to `[]` for anything unexpected.
+ */
+export function extractMcpServers(
+  response: unknown,
+): Array<Record<string, unknown> & { name: string; id?: string }> {
+  let raw: unknown[] = [];
+  if (Array.isArray(response)) {
+    raw = response;
+  } else if (
+    response !== null &&
+    typeof response === "object" &&
+    "data" in response &&
+    Array.isArray((response as Record<string, unknown>).data)
+  ) {
+    raw = (response as Record<string, unknown>).data as unknown[];
+  }
+  return raw.filter(
+    (item): item is Record<string, unknown> & { name: string; id?: string } =>
+      item !== null &&
+      typeof item === "object" &&
+      typeof (item as Record<string, unknown>).name === "string",
+  );
+}
+
+/**
+ * The live API returns the resource either bare or wrapped in `{ data: {...} }`.
+ * Extract a string `id` from either shape and throw if none is found.
+ */
+export function extractId(response: unknown): string {
+  let candidate: unknown = response;
+  if (
+    candidate !== null &&
+    typeof candidate === "object" &&
+    "data" in candidate
+  ) {
+    candidate = (candidate as Record<string, unknown>).data;
+  }
+  if (
+    candidate !== null &&
+    typeof candidate === "object" &&
+    typeof (candidate as Record<string, unknown>).id === "string"
+  ) {
+    return (candidate as Record<string, unknown>).id as string;
+  }
+  throw new Error("MCP server response did not contain a string id.");
+}
+
 /** Finds or creates the org-level hangup tool and returns its id. */
 async function resolveHangupToolId(): Promise<string> {
   const tools = telnyx.ai.tools.list({
@@ -149,10 +212,9 @@ async function resolveHangupToolId(): Promise<string> {
       return tool.id;
     }
   }
-  const created = await telnyx.ai.tools.create({
-    display_name: "telnyxview-hangup",
-    type: "hangup",
-  });
+  // The API requires `hangup` on create, but the SDK type omits it (SDK type gap).
+  const payload = buildHangupToolPayload() as ToolCreateParams;
+  const created = await telnyx.ai.tools.create(payload);
   return created.id;
 }
 
@@ -181,22 +243,23 @@ async function resolveMcpServerId(
   const url = buildMcpServerUrl(webhookUrl);
   const payload = buildMcpServerPayload(url, apiKeyRef);
 
-  const servers = await telnyx.ai.mcpServers.list();
-  for await (const server of servers) {
-    if (server.name === "telnyxview-hotel-mcp") {
-      // extra_meta is undocumented in the SDK types but accepted by the Telnyx API.
-      const updated = await telnyx.ai.mcpServers.update(
-        server.id,
-        payload as McpServerUpdateParams,
-      );
-      return updated.id;
-    }
+  // SDK pagination for mcpServers.list() breaks because the API returns
+  // { data: [...] } while the SDK expects a top-level array.
+  const listResponse = await telnyx.get<unknown>("/ai/mcp_servers");
+  const servers = extractMcpServers(listResponse);
+  const existing = findExistingMcpServer(servers, "telnyxview-hotel-mcp");
+  if (existing?.id) {
+    const updateResponse = await telnyx.ai.mcpServers.update(existing.id, {
+      ...payload,
+      extra_meta: payload.extra_meta,
+    } as McpServerUpdateParams);
+    return extractId(updateResponse);
   }
-  // extra_meta is undocumented in the SDK types but accepted by the Telnyx API.
-  const created = await telnyx.ai.mcpServers.create(
-    payload as McpServerCreateParams,
-  );
-  return created.id;
+  const createResponse = await telnyx.ai.mcpServers.create({
+    ...payload,
+    extra_meta: payload.extra_meta,
+  } as McpServerCreateParams);
+  return extractId(createResponse);
 }
 
 /** Creates the assistant on first push and updates it on every push after. */
