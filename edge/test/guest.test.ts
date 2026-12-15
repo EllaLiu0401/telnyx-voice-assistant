@@ -159,22 +159,22 @@ describe("makeGuestRecorder", () => {
     });
   });
 
-  it("never writes a key when the phone is unusable, logging kv_error only", async () => {
-    const { remember, put } = recorder();
-    await expect(remember("12", booking)).resolves.toBeUndefined();
-    expect(put).not.toHaveBeenCalled();
-    const logged = JSON.parse(stderrLines[0] as string) as Record<
-      string,
-      unknown
-    >;
-    expect(stderrLines).toHaveLength(1);
-    expect(logged).toMatchObject({
-      level: "error",
-      event: "kv.write",
-      node: "guest",
-      outcome: "kv_error",
-      error: "invalid caller phone",
-    });
+  it("skips the write without a phone, logging skipped_no_phone at info", async () => {
+    // A web call's caller is a SIP address, not a phone number (I-3).
+    for (const caller of ["sip:webcaller@voice.telnyx.com", "12", null]) {
+      const { remember, put } = recorder();
+      const linesBefore = stdoutLines.length;
+      await expect(remember(caller, booking)).resolves.toBeUndefined();
+      expect(put).not.toHaveBeenCalled();
+      expect(stderrLines).toHaveLength(0);
+      expect(stdoutLines).toHaveLength(linesBefore + 1);
+      expect(JSON.parse(stdoutLines[linesBefore] as string)).toMatchObject({
+        level: "info",
+        event: "kv.write",
+        node: "guest",
+        outcome: "skipped_no_phone",
+      });
+    }
   });
 
   it("never writes a key when the HMAC secret is missing", async () => {

@@ -129,9 +129,11 @@ export interface GuestRecorderDeps {
 
 /**
  * Create rememberGuest(callerPhone, booking): the single writer of the guest
- * KV index (AGENTS B2). It never throws (AGENTS D1): a bad phone, a missing
- * HMAC key, an unusable record or a KV failure logs kv_error without the
- * phone or a name, and the caller continues as if nothing was stored.
+ * KV index (AGENTS B2). It never throws (AGENTS D1): a caller that is missing
+ * or not a phone number — a web call shows up as a SIP address — skips the
+ * write and logs skipped_no_phone at info; a missing HMAC key, an unusable
+ * record or a KV failure logs kv_error without the phone or a name, and the
+ * caller continues as if nothing was stored.
  */
 export function makeGuestRecorder(
   deps: GuestRecorderDeps,
@@ -141,10 +143,9 @@ export function makeGuestRecorder(
     const phone = normalizePhone(callerPhone);
     if (phone === null) {
       log("kv.write", {
-        level: "error",
+        level: "info",
         node: "guest",
-        outcome: "kv_error",
-        error: "invalid caller phone",
+        outcome: "skipped_no_phone",
         latency_ms: Date.now() - startedAt,
       });
       return;
