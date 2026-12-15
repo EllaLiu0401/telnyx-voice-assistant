@@ -3,6 +3,7 @@ import { z } from "zod";
 import { todayInSydney } from "./guest";
 import { HOTEL_STATE_KEY } from "./keys";
 import { log } from "./log";
+import { normalizeSurname } from "./surname";
 
 /** AUD price per night for each room type (docs/contracts.md, Room types). */
 const ROOM_TYPES = {
@@ -89,9 +90,9 @@ function own<T>(record: Record<string, T>, key: string): T | undefined {
   return Object.hasOwn(record, key) ? record[key] : undefined;
 }
 
-/** Trimmed, case-insensitive equality: how booking surnames are matched. */
+/** Equality in the shared surname comparison form (edge/src/surname.ts): how booking surnames are matched. */
 export function sameName(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
+  return normalizeSurname(a) === normalizeSurname(b);
 }
 
 /** Characters a booking ref may use (docs/contracts.md): uppercase base32, no lookalikes. */
@@ -379,10 +380,10 @@ export class HotelInventory extends StatefulActor {
       conversationIdForLog = conversation_id;
       if (!validStay(check_in, check_out, todayInSydney(this.now()))) {
         log("actor.book", {
-          level: "warn",
+          level: "info",
           conversation_id,
           node: "hotel",
-          outcome: "bad_payload",
+          outcome: "invalid",
           latency_ms: Date.now() - startedAt,
         });
         return { status: "invalid" };
@@ -401,7 +402,7 @@ export class HotelInventory extends StatefulActor {
           level: "info",
           conversation_id,
           node: "hotel",
-          outcome: "ok",
+          outcome: isReplay ? "confirmed" : "duplicate",
           latency_ms: Date.now() - startedAt,
         });
         return isReplay
@@ -414,7 +415,7 @@ export class HotelInventory extends StatefulActor {
           level: "info",
           conversation_id,
           node: "hotel",
-          outcome: "ok",
+          outcome: "unavailable",
           latency_ms: Date.now() - startedAt,
         });
         return { status: "unavailable" };
@@ -448,7 +449,7 @@ export class HotelInventory extends StatefulActor {
         level: "info",
         conversation_id,
         node: "hotel",
-        outcome: "ok",
+        outcome: "confirmed",
         latency_ms: Date.now() - startedAt,
       });
       return { status: "confirmed", booking_ref: ref };

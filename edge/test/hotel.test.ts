@@ -188,6 +188,44 @@ describe("HotelInventory getBooking", () => {
       expect(result).toEqual({ status: "not_found" });
     }
   });
+
+  it("finds O'Brien through lenient forms of the same surname, never for another", async () => {
+    const { hotel } = await hotelWithState({
+      booked: {},
+      bookings: {
+        "TV-OBRI": {
+          booking_ref: "TV-OBRI",
+          room_type: "STANDARD_QUEEN",
+          check_in: "2026-12-25",
+          check_out: "2026-12-28",
+          guest_last_name: "O'Brien",
+          conversation_id: "conv-seed",
+        },
+      },
+      byConversation: {},
+    });
+    const expected = {
+      status: "found",
+      booking: {
+        booking_ref: "TV-OBRI",
+        room_type: "STANDARD_QUEEN",
+        check_in: "2026-12-25",
+        check_out: "2026-12-28",
+      },
+    };
+    for (const surname of ["O'Brien", "Obrien", "OBRIEN", "o'brien"]) {
+      const result = await hotel.getBooking({
+        booking_ref: "TV-OBRI",
+        guest_last_name: surname,
+      });
+      expect(result).toEqual(expected);
+    }
+    const wrong = await hotel.getBooking({
+      booking_ref: "TV-OBRI",
+      guest_last_name: "Jones",
+    });
+    expect(wrong).toEqual({ status: "not_found" });
+  });
 });
 
 describe("HotelInventory book", () => {
@@ -293,6 +331,21 @@ describe("HotelInventory book", () => {
       status: "duplicate",
       booking_ref: confirmedRef(first),
     });
+  });
+
+  it("replays as confirmed across lenient surname forms of the same stay", async () => {
+    const { hotel } = await emptyHotelWithStorage();
+    const args = {
+      conversation_id: "conv-7b",
+      room_type: "HARBOUR_SUITE",
+      check_in: "2026-12-25",
+      check_out: "2026-12-26",
+      guest_last_name: "O'Brien",
+    };
+    const first = await hotel.book(args);
+    const replay = await hotel.book({ ...args, guest_last_name: "Obrien" });
+    expect(replay.status).toBe("confirmed");
+    expect(replay).toEqual(first);
   });
 
   it("books normally when the conversation_id is `constructor`", async () => {
@@ -606,6 +659,129 @@ describe("HotelInventory read logging", () => {
       check_out: "2026-12-28",
     });
     expect(parsedLines()[0].conversation_id).toBeNull();
+  });
+});
+
+describe("HotelInventory book logging", () => {
+  let stdoutLines: string[];
+  let stderrLines: string[];
+
+  beforeEach(() => {
+    stdoutLines = [];
+    stderrLines = [];
+    vi.spyOn(console, "log").mockImplementation((line) =>
+      stdoutLines.push(String(line)),
+    );
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      stderrLines.push(String(line)),
+    );
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Parsed log lines, stdout and stderr together, in order. */
+  function parsedLines(): Record<string, unknown>[] {
+    return [...stdoutLines, ...stderrLines].map(
+      (line) => JSON.parse(line) as Record<string, unknown>,
+    );
+  }
+
+  /** Parsed actor.book lines, stdout and stderr together, in call order. */
+  function bookLines(): Record<string, unknown>[] {
+    return parsedLines().filter(
+      (entry) => entry.event === "actor.book" && entry.node === "hotel",
+    );
+  }
+
+  it("names the outcome that happened instead of ok for all (O2)", async () => {
+    const { hotel } = await emptyHotelWithStorage();
+    const stay = {
+      room_type: "DELUXE_KING",
+      check_in: "2026-12-25",
+      check_out: "2026-12-26",
+      guest_last_name: "Marek",
+    };
+    await hotel.book({ ...stay, conversation_id: "conv-b-1" });
+    await hotel.book({ ...stay, conversation_id: "conv-b-1" });
+    await hotel.book({
+      ...stay,
+      conversation_id: "conv-b-1",
+      check_in: "2026-12-27",
+      check_out: "2026-12-28",
+    });
+    await hotel.book({
+      ...stay,
+      guest_last_name: "Nowak",
+      conversation_id: "conv-b-2",
+    });
+    await hotel.book({
+      ...stay,
+      guest_last_name: "Ortiz",
+      conversation_id: "conv-b-3",
+    });
+    await hotel.book({
+      ...stay,
+      check_in: "2026-12-19",
+      check_out: "2026-12-20",
+      conversation_id: "conv-b-4",
+    });
+    await hotel.book({
+      ...stay,
+      conversation_id: "conv-b-5",
+      room_type: "PENTHOUSE",
+    });
+
+    expect(bookLines()).toHaveLength(7);
+    expect(
+      bookLines().map((line) => [
+        line.outcome,
+        line.conversation_id,
+        line.node,
+      ]),
+    ).toEqual([
+      ["confirmed", "conv-b-1", "hotel"],
+      ["confirmed", "conv-b-1", "hotel"],
+      ["duplicate", "conv-b-1", "hotel"],
+      ["confirmed", "conv-b-2", "hotel"],
+      ["unavailable", "conv-b-3", "hotel"],
+      ["invalid", "conv-b-4", "hotel"],
+      ["bad_payload", null, "hotel"],
+    ]);
+    for (const line of [...stdoutLines, ...stderrLines]) {
+      expect(line).not.toContain("Marek");
+      expect(line).not.toContain("Nowak");
+    }
+  });
+
+  it("keeps bad_payload on stderr at warn and the rest on stdout at info", async () => {
+    const { hotel } = await emptyHotelWithStorage();
+    const stay = {
+      room_type: "DELUXE_KING",
+      check_in: "2026-12-25",
+      check_out: "2026-12-26",
+      guest_last_name: "Petit",
+    };
+    await hotel.book({ ...stay, conversation_id: "conv-b-6" });
+    await hotel.book({
+      ...stay,
+      conversation_id: "conv-b-7",
+      room_type: "PENTHOUSE",
+    });
+
+    expect(stdoutLines).toHaveLength(1);
+    expect(JSON.parse(stdoutLines[0])).toMatchObject({
+      level: "info",
+      event: "actor.book",
+      outcome: "confirmed",
+    });
+    expect(stderrLines).toHaveLength(1);
+    expect(JSON.parse(stderrLines[0])).toMatchObject({
+      level: "warn",
+      event: "actor.book",
+      outcome: "bad_payload",
+    });
   });
 });
 
