@@ -4,7 +4,7 @@ import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import { ALL_ROOM_TYPES, type HotelInventory } from "./hotel";
 import type { GuestRecord } from "./guest";
-import { log } from "./log";
+import { log, type Outcome } from "./log";
 
 /** Server identity the initialize response announces (Implementation). */
 const SERVER_NAME = "telnyxview-hotel";
@@ -52,6 +52,24 @@ type ToolOutcome = {
   toolFailed: boolean;
   toolError: string | null;
 };
+
+/** Result labels check_availability may write on its mcp.tool line (I-5). */
+type AvailabilityLabel = "available" | "unavailable" | "invalid";
+
+/** Result labels book_room may write on its mcp.tool line (I-5). */
+type BookLabel = "confirmed" | "duplicate" | "unavailable" | "invalid";
+
+/** Result labels get_booking may write on its mcp.tool line (I-5). */
+type LookupLabel = "found" | "not_found" | "invalid";
+
+/**
+ * A tool body's answer: the isError-free reply to speak, plus the label the
+ * per-tool mcp.tool line reports.
+ */
+interface ToolAnswer<L extends Outcome> {
+  label: L;
+  response: CallToolResult;
+}
 
 /**
  * A successful tool result: one text block the voice assistant reads out,
@@ -125,6 +143,13 @@ function normalizeBookingRef(raw: string): string {
   return compact;
 }
 
+/** The booking-ref format the hotel issues (docs/contracts.md, Booking reference). */
+const CANONICAL_BOOKING_REF = /^TV-[A-Z2-7]{4}$/;
+
+/** Identical answer for an unknown ref and a wrong surname: nothing to leak (AGENTS A5). */
+const BOOKING_NOT_FOUND_TEXT =
+  "I couldn't find a booking with that reference and surname.";
+
 /** One short row sentence per room type; the assistant reads the join aloud. */
 function availabilityText(rooms: AvailabilityRow[]): string {
   return rooms
@@ -140,14 +165,35 @@ function availabilityText(rooms: AvailabilityRow[]): string {
 }
 
 /**
- * Run one tool body: an exception becomes an isError result with the given
- * text and marks tool_error on the request log, never a 500 to the caller.
+ * Write the per-tool mcp.tool line (I-5): node names the tool, outcome the
+ * fixed result label, so "booking not found" and "booking confirmed" are
+ * distinguishable without logging any guest data.
  */
-async function runTool(
+function logToolCall(
+  tool: "check_availability" | "book_room" | "get_booking",
+  label: Outcome,
+  conversationId: string | null,
+  startedAt: number,
+): void {
+  log("mcp.tool", {
+    level:
+      label === "tool_error" || label === "no_conversation" ? "error" : "info",
+    conversation_id: conversationId,
+    node: tool,
+    outcome: label,
+    latency_ms: Date.now() - startedAt,
+  });
+}
+
+/**
+ * Run one tool body: an exception becomes an isError result with the given
+ * text and the label tool_error on the tool line, never a 500 to the caller.
+ */
+async function runTool<L extends Outcome>(
   outcome: ToolOutcome,
   failureText: string,
-  body: () => Promise<CallToolResult>,
-): Promise<CallToolResult> {
+  body: () => Promise<ToolAnswer<L>>,
+): Promise<ToolAnswer<L | "tool_error">> {
   try {
     return await body();
   } catch (err) {
@@ -155,7 +201,7 @@ async function runTool(
     outcome.toolFailed = true;
     outcome.toolError =
       err instanceof Error ? `${err.name}: ${err.message}` : "unknown";
-    return fail(failureText);
+    return { label: "tool_error", response: fail(failureText) };
   }
 }
 
@@ -250,22 +296,38 @@ function registerCheckAvailability(
       inputSchema: checkAvailabilityInput,
     },
     async (args, extra) => {
+      const startedAt = Date.now();
       outcome.conversation_id = conversationIdFrom(extra);
-      return runTool(
+      const answer = await runTool(
         outcome,
         "Availability could not be checked right now. Please try again shortly.",
-        async () => {
+        async (): Promise<ToolAnswer<AvailabilityLabel>> => {
           const result = await deps.hotel.availability({
             check_in: args.check_in,
             check_out: args.check_out,
             room_type: args.room_type ?? null,
           });
           if (result.status === "invalid") {
-            return reply(INVALID_DATES_TEXT, { status: "invalid" });
+            return {
+              label: "invalid",
+              response: reply(INVALID_DATES_TEXT, { status: "invalid" }),
+            };
           }
-          return reply(availabilityText(result.rooms), result);
+          return {
+            label: result.rooms.some((row) => row.available > 0)
+              ? "available"
+              : "unavailable",
+            response: reply(availabilityText(result.rooms), result),
+          };
         },
       );
+      logToolCall(
+        "check_availability",
+        answer.label,
+        outcome.conversation_id,
+        startedAt,
+      );
+      return answer.response;
     },
   );
 }
@@ -284,6 +346,7 @@ function registerBookRoom(
       inputSchema: bookRoomInput,
     },
     async (args, extra) => {
+      const startedAt = Date.now();
       outcome.conversation_id = conversationIdFrom(extra);
       const conversationId = conversationIdFrom(extra);
       // book() is idempotent per conversation; without the platform's id we
@@ -291,12 +354,13 @@ function registerBookRoom(
       if (conversationId === null) {
         outcome.toolFailed = true;
         outcome.toolError = "missing telnyx_conversation_id";
+        logToolCall("book_room", "no_conversation", null, startedAt);
         return fail("I can't complete a booking on this line right now.");
       }
-      return runTool(
+      const answer = await runTool(
         outcome,
         "The booking could not be made right now. Please try again shortly.",
-        async () => {
+        async (): Promise<ToolAnswer<BookLabel>> => {
           const result = await deps.hotel.book({
             conversation_id: conversationId,
             room_type: args.room_type,
@@ -311,26 +375,45 @@ function registerBookRoom(
                 check_in: args.check_in,
                 check_out: args.check_out,
               });
-              return reply(
-                `Booked: ${ROOM_TYPE_NAMES[args.room_type]}, ${args.check_in} to ${args.check_out}. Your booking reference is ${result.booking_ref}.`,
-                result,
-              );
+              return {
+                label: "confirmed",
+                response: reply(
+                  `Booked: ${ROOM_TYPE_NAMES[args.room_type]}, ${args.check_in} to ${args.check_out}. Your booking reference is ${result.booking_ref}.`,
+                  result,
+                ),
+              };
             }
             case "duplicate":
-              return reply(
-                `This call already has booking ${result.booking_ref}. Changes are not possible on this line.`,
-                result,
-              );
+              return {
+                label: "duplicate",
+                response: reply(
+                  `This call already has booking ${result.booking_ref}. Changes are not possible on this line.`,
+                  result,
+                ),
+              };
             case "unavailable":
-              return reply(
-                "Sorry, that room is no longer available for those dates.",
-                result,
-              );
+              return {
+                label: "unavailable",
+                response: reply(
+                  "Sorry, that room is no longer available for those dates.",
+                  result,
+                ),
+              };
             case "invalid":
-              return reply(INVALID_DATES_TEXT, result);
+              return {
+                label: "invalid",
+                response: reply(INVALID_DATES_TEXT, result),
+              };
           }
         },
       );
+      logToolCall(
+        "book_room",
+        answer.label,
+        outcome.conversation_id,
+        startedAt,
+      );
+      return answer.response;
     },
   );
 }
@@ -349,29 +432,45 @@ function registerGetBooking(
       inputSchema: getBookingInput,
     },
     async (args, extra) => {
+      const startedAt = Date.now();
       outcome.conversation_id = conversationIdFrom(extra);
-      return runTool(
+      const answer = await runTool(
         outcome,
         "Bookings could not be checked right now. Please try again shortly.",
-        async () => {
+        async (): Promise<ToolAnswer<LookupLabel>> => {
+          const bookingRef = normalizeBookingRef(args.booking_ref);
           const result = await deps.hotel.getBooking({
-            booking_ref: normalizeBookingRef(args.booking_ref),
+            booking_ref: bookingRef,
             guest_last_name: args.guest_last_name,
           });
           if (result.status === "not_found") {
             // Wrong ref and wrong surname answer identically (AGENTS A5).
-            return reply(
-              "I couldn't find a booking with that reference and surname.",
-              result,
-            );
+            // The tool line only separates a garbled ref from an unknown
+            // one; the reply never distinguishes the two.
+            return {
+              label: CANONICAL_BOOKING_REF.test(bookingRef)
+                ? "not_found"
+                : "invalid",
+              response: reply(BOOKING_NOT_FOUND_TEXT, result),
+            };
           }
           const { booking } = result;
-          return reply(
-            `Your booking ${booking.booking_ref} is a ${ROOM_TYPE_NAMES[booking.room_type]}, checking in ${booking.check_in} and checking out ${booking.check_out}.`,
-            result,
-          );
+          return {
+            label: "found",
+            response: reply(
+              `Your booking ${booking.booking_ref} is a ${ROOM_TYPE_NAMES[booking.room_type]}, checking in ${booking.check_in} and checking out ${booking.check_out}.`,
+              result,
+            ),
+          };
         },
       );
+      logToolCall(
+        "get_booking",
+        answer.label,
+        outcome.conversation_id,
+        startedAt,
+      );
+      return answer.response;
     },
   );
 }
@@ -379,7 +478,8 @@ function registerGetBooking(
 /**
  * Handle one request to /mcp: 405 for anything but POST, 401 without the
  * bearer token, then a stateless MCP server built fresh for this request.
- * Writes exactly one log line per request (AGENTS.md C4).
+ * Writes the mcp.request line per request (AGENTS.md C4); each tools/call
+ * inside also writes its mcp.tool line (I-5).
  */
 export async function handleMcp(
   req: Request,

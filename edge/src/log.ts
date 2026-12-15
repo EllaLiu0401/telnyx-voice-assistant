@@ -1,5 +1,7 @@
 /**
- * Outcome values every log entry may carry (docs/contracts.md, Log).
+ * Outcome values every log entry may carry (docs/contracts.md, Log): request
+ * hops, guest-record writes, and the fixed per-tool result labels the
+ * mcp.tool line reports.
  */
 export type Outcome =
   | "ok"
@@ -9,7 +11,16 @@ export type Outcome =
   | "unauthorized"
   | "actor_error"
   | "kv_error"
-  | "tool_error";
+  | "tool_error"
+  | "available"
+  | "unavailable"
+  | "invalid"
+  | "confirmed"
+  | "duplicate"
+  | "no_conversation"
+  | "found"
+  | "not_found"
+  | "skipped_no_phone";
 
 /**
  * Severity: info prints to console.log, warn/error to console.error.

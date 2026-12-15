@@ -188,6 +188,17 @@ function logLines(lines: string[]): Record<string, unknown>[] {
   return lines.map((line) => JSON.parse(line) as Record<string, unknown>);
 }
 
+/** Parsed lines carrying the given event, stdout and stderr together. */
+function logLinesFor(
+  stdout: string[],
+  stderr: string[],
+  event: string,
+): Record<string, unknown>[] {
+  return [...stdout, ...stderr]
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter((entry) => entry.event === event);
+}
+
 describe("handleMcp", () => {
   let stdoutLines: string[];
   let stderrLines: string[];
@@ -324,13 +335,83 @@ describe("handleMcp", () => {
     );
     expect(result.structuredContent).toMatchObject({ status: "ok" });
 
+    expect(stdoutLines).toHaveLength(2);
     const logged = logLines(stdoutLines);
-    expect(logged).toHaveLength(1);
     expect(logged[0]).toMatchObject({
+      level: "info",
+      event: "mcp.tool",
+      node: "check_availability",
+      outcome: "available",
+      conversation_id: CONVERSATION_ID,
+    });
+    expect(logged[1]).toMatchObject({
       event: "mcp.request",
       outcome: "ok",
       conversation_id: CONVERSATION_ID,
       node: "mcp",
+    });
+    for (const line of stdoutLines) {
+      expect(line).not.toContain("TV-AB2C");
+    }
+  });
+
+  it("logs an all-sold-out availability check as unavailable", async () => {
+    const response = await handleMcp(
+      callToolRequest("check_availability", {
+        check_in: "2026-12-25",
+        check_out: "2026-12-27",
+      }),
+      depsWith(
+        fakeHotel({
+          availability: vi.fn(
+            async (_input: unknown): Promise<Availability> => ({
+              status: "ok",
+              rooms: [
+                {
+                  room_type: "HARBOUR_SUITE",
+                  available: 0,
+                  price_per_night: 429,
+                  total: 858,
+                },
+              ],
+            }),
+          ),
+        }),
+        TOKEN,
+      ),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "check_availability",
+      outcome: "unavailable",
+      conversation_id: CONVERSATION_ID,
+    });
+  });
+
+  it("logs an out-of-policy-window availability check as invalid", async () => {
+    const response = await handleMcp(
+      callToolRequest("check_availability", {
+        check_in: "2026-12-25",
+        check_out: "2026-12-27",
+      }),
+      depsWith(
+        fakeHotel({
+          availability: vi.fn(
+            async (_input: unknown): Promise<Availability> => ({
+              status: "invalid",
+            }),
+          ),
+        }),
+        TOKEN,
+      ),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "check_availability",
+      outcome: "invalid",
+      conversation_id: CONVERSATION_ID,
     });
   });
 
@@ -373,9 +454,16 @@ describe("handleMcp", () => {
       "could not be checked right now",
     );
 
+    expect(stderrLines).toHaveLength(2);
     const logged = logLines(stderrLines);
-    expect(logged).toHaveLength(1);
     expect(logged[0]).toMatchObject({
+      level: "error",
+      event: "mcp.tool",
+      node: "check_availability",
+      outcome: "tool_error",
+      conversation_id: CONVERSATION_ID,
+    });
+    expect(logged[1]).toMatchObject({
       event: "mcp.request",
       outcome: "tool_error",
       conversation_id: CONVERSATION_ID,
@@ -408,6 +496,14 @@ describe("handleMcp", () => {
       check_out: "2026-12-27",
       guest_last_name: SURNAME,
     });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "book_room",
+      outcome: "confirmed",
+      conversation_id: CONVERSATION_ID,
+    });
+    for (const line of [...stdoutLines, ...stderrLines]) {
+      expect(line).not.toContain("TV-AB2C");
+    }
   });
 
   it("answers a duplicate book_room call with the existing booking reference", async () => {
@@ -432,6 +528,11 @@ describe("handleMcp", () => {
       status: "duplicate",
       booking_ref: "TV-XYZ2",
     });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "book_room",
+      outcome: "duplicate",
+      conversation_id: CONVERSATION_ID,
+    });
   });
 
   it("answers an unavailable book_room call apologetically", async () => {
@@ -445,6 +546,11 @@ describe("handleMcp", () => {
       "Sorry, that room is no longer available for those dates.",
     );
     expect(result.structuredContent).toMatchObject({ status: "unavailable" });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "book_room",
+      outcome: "unavailable",
+      conversation_id: CONVERSATION_ID,
+    });
   });
 
   it("answers a book_room call outside the policy window like check_availability", async () => {
@@ -464,6 +570,11 @@ describe("handleMcp", () => {
     expect(textBlocks(result)[0]?.text).toBe(
       "Those dates do not work for a stay: check-in must be today or later, and check-out within the next 30 days.",
     );
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "book_room",
+      outcome: "invalid",
+      conversation_id: CONVERSATION_ID,
+    });
   });
 
   it("refuses to book without a conversation id, never calling the actor", async () => {
@@ -482,9 +593,16 @@ describe("handleMcp", () => {
     );
     expect(book).not.toHaveBeenCalled();
 
+    expect(stderrLines).toHaveLength(2);
     const logged = logLines(stderrLines);
-    expect(logged).toHaveLength(1);
     expect(logged[0]).toMatchObject({
+      level: "error",
+      event: "mcp.tool",
+      node: "book_room",
+      outcome: "no_conversation",
+      conversation_id: null,
+    });
+    expect(logged[1]).toMatchObject({
       event: "mcp.request",
       outcome: "tool_error",
       error: "missing telnyx_conversation_id",
@@ -508,7 +626,10 @@ describe("handleMcp", () => {
     expect(textBlocks(result)[0]?.text).toContain(
       "could not be made right now",
     );
-    expect(logLines(stderrLines)[0]).toMatchObject({ outcome: "tool_error" });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")).toHaveLength(1);
+    expect(
+      logLinesFor(stdoutLines, stderrLines, "mcp.request")[0],
+    ).toMatchObject({ outcome: "tool_error" });
   });
 
   it("answers a found get_booking call with room, dates and reference", async () => {
@@ -538,6 +659,14 @@ describe("handleMcp", () => {
       "Your booking TV-AB2C is a Harbour Suite, checking in 2026-12-25 and checking out 2026-12-27.",
     );
     expect(result.structuredContent).toMatchObject({ status: "found" });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "get_booking",
+      outcome: "found",
+      conversation_id: CONVERSATION_ID,
+    });
+    for (const line of [...stdoutLines, ...stderrLines]) {
+      expect(line).not.toContain("TV-AB2C");
+    }
   });
 
   it("answers get_booking the same way for an unknown or mismatched booking", async () => {
@@ -554,6 +683,31 @@ describe("handleMcp", () => {
       "I couldn't find a booking with that reference and surname.",
     );
     expect(result.structuredContent).toMatchObject({ status: "not_found" });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "get_booking",
+      outcome: "not_found",
+      conversation_id: CONVERSATION_ID,
+    });
+  });
+
+  it("logs a garbled booking ref as invalid but still answers not_found", async () => {
+    const response = await handleMcp(
+      callToolRequest("get_booking", {
+        booking_ref: "BBQ123",
+        guest_last_name: SURNAME,
+      }),
+      deps(),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "I couldn't find a booking with that reference and surname.",
+    );
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "get_booking",
+      outcome: "invalid",
+      conversation_id: CONVERSATION_ID,
+    });
   });
 
   it("answers an actor throw inside get_booking with an isError result", async () => {
@@ -576,7 +730,10 @@ describe("handleMcp", () => {
     expect(textBlocks(result)[0]?.text).toContain(
       "could not be checked right now",
     );
-    expect(logLines(stderrLines)[0]).toMatchObject({ outcome: "tool_error" });
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")).toHaveLength(1);
+    expect(
+      logLinesFor(stdoutLines, stderrLines, "mcp.request")[0],
+    ).toMatchObject({ outcome: "tool_error" });
   });
 
   /** Deps whose actor confirms bookings, with an optional guest recorder. */

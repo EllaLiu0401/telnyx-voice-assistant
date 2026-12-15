@@ -62,6 +62,31 @@ describe("log", () => {
     expect(parsed.latency_ms).toBe(12);
   });
 
+  it("accepts the per-tool result labels on an mcp.tool line, still 9 fields", () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "log").mockImplementation((line) => lines.push(line));
+
+    log("mcp.tool", {
+      conversation_id: "conv-4a-1",
+      node: "get_booking",
+      outcome: "not_found",
+      latency_ms: 20,
+    });
+
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(Object.keys(parsed)).toHaveLength(9);
+    expect(parsed).toMatchObject({
+      level: "info",
+      event: "mcp.tool",
+      conversation_id: "conv-4a-1",
+      caller_masked: null,
+      node: "get_booking",
+      outcome: "not_found",
+      latency_ms: 20,
+      error: null,
+    });
+  });
+
   it("routes info to console.log and warn/error to console.error", () => {
     const out: string[] = [];
     const err: string[] = [];
