@@ -11,11 +11,12 @@ Source of truth for exact names and shapes. If code disagrees, stop and ask (AGE
 
 ## Routes
 
-| Method | Path                    | Purpose                                                                                                        |
-| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
-| POST   | `/webhook/dynamic-vars` | Dynamic-variables webhook; returns `{"dynamic_variables": {...}}`                                              |
-| POST   | `/mcp`                  | MCP server (streamable HTTP, stateless)                                                                        |
-| GET    | `/health`               | Deep check: reads one KV key and calls the Actor; returns ok, or 503 if either fails. Unauthenticated, no data |
+| Method | Path                    | Purpose                                                                                                                                                                                                 |
+| ------ | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| POST   | `/webhook/dynamic-vars` | Dynamic-variables webhook; returns `{"dynamic_variables": {...}}`                                                                                                                                       |
+| POST   | `/mcp`                  | MCP server (streamable HTTP, stateless)                                                                                                                                                                 |
+| GET    | `/health`               | Liveness check: always 200 `ok`, no I/O; answers `/health` and every `/health/<probe>` except `/health/deep` (the platform probes `/health/liveness` and `/health/readiness`). Unauthenticated, no data |
+| GET    | `/health/deep`          | Deep (readiness) check: reads KV `v1/flags/booking_enabled` under a 2000 ms timeout; 200 `{"kv":"ok"}` or 503 `{"kv":"fail"}`. Actor check to be added. Unauthenticated, no data                        |
 
 Deployed base URL: https://telnyxview-hotel-ac31a055-b.telnyxcompute.com (Telnyx Edge, function telnyxview-hotel).
 
