@@ -4,6 +4,11 @@ import { handleMcp, type McpDeps, type McpHotel } from "../src/mcp";
 const TOKEN = "mcp-bearer-token-only-for-tests";
 const MCP_URL = "https://telnyxview-hotel.example/mcp";
 const CONVERSATION_ID = "conv-4a-1";
+/** Surname used in these tests, so no log line may ever contain it. */
+const SURNAME = "Alvarez";
+
+/** Tool names the server registers, in registration order. */
+type ToolName = "check_availability" | "book_room" | "get_booking";
 
 /** Result types pulled from the real actor surface, so fakes cannot drift. */
 type Availability = Awaited<ReturnType<McpHotel["availability"]>>;
@@ -35,49 +40,49 @@ const AVAILABLE_ALL_TYPES: Availability = {
   ],
 };
 
-/** Dependency stub over a fake hotel; the bearer token is always explicit. */
-function depsWith(hotel: McpHotel, bearerToken: string | undefined): McpDeps {
-  return { hotel, bearerToken };
-}
-
-/** Fake hotel whose availability answers the given result, honouring a room_type filter like the actor does. */
-function hotelWithAvailability(result: Availability): McpHotel {
-  const availability = vi.fn(async (input: unknown): Promise<Availability> => {
-    const roomType = (input as { room_type?: unknown } | null | undefined)
-      ?.room_type;
-    if (typeof roomType === "string") {
-      if (
-        result.status !== "ok" ||
-        !result.rooms.some((row) => row.room_type === roomType)
-      ) {
-        return { status: "invalid" };
-      }
-      return {
-        status: "ok",
-        rooms: result.rooms.filter((row) => row.room_type === roomType),
-      };
-    }
-    return result;
-  });
+/** Fake hotel with defaults; any method can be overridden per test. */
+function fakeHotel(
+  overrides: Partial<
+    Pick<McpHotel, "availability" | "getBooking" | "book">
+  > = {},
+): McpHotel {
   return {
-    availability,
+    availability: vi.fn(async (input: unknown): Promise<Availability> => {
+      const roomType = (input as { room_type?: unknown } | null | undefined)
+        ?.room_type;
+      if (typeof roomType === "string") {
+        if (
+          AVAILABLE_ALL_TYPES.status !== "ok" ||
+          !AVAILABLE_ALL_TYPES.rooms.some((row) => row.room_type === roomType)
+        ) {
+          return { status: "invalid" };
+        }
+        return {
+          status: "ok",
+          rooms: AVAILABLE_ALL_TYPES.rooms.filter(
+            (row) => row.room_type === roomType,
+          ),
+        };
+      }
+      return AVAILABLE_ALL_TYPES;
+    }),
     getBooking: vi.fn(async (_input: unknown): Promise<GetBooking> => ({
       status: "not_found",
     })),
     book: vi.fn(async (_input: unknown): Promise<Book> => ({
       status: "unavailable",
     })),
+    ...overrides,
   };
 }
 
-/** Fake hotel whose availability throws, as a remotely failed actor does. */
-function throwingHotel(): McpHotel {
-  const hotel = hotelWithAvailability(AVAILABLE_ALL_TYPES);
-  hotel.availability = vi.fn(async (_input: unknown): Promise<Availability> => {
-    throw new Error("actor unreachable");
-  });
-  return hotel;
+/** Dependency stub over a fake hotel; the bearer token is always explicit. */
+function depsWith(hotel: McpHotel, bearerToken: string | undefined): McpDeps {
+  return { hotel, bearerToken };
 }
+
+/** Authorization header with the valid test token, unless overridden. */
+const authorized = { authorization: `Bearer ${TOKEN}` } as const;
 
 /** A real Request carrying one JSON-RPC message, Telnyx-style headers included. */
 function mcpPost(body: unknown, headers: Record<string, string>): Request {
@@ -91,9 +96,6 @@ function mcpPost(body: unknown, headers: Record<string, string>): Request {
     body: JSON.stringify(body),
   });
 }
-
-/** Authorization header with the valid test token, unless the test overrides it. */
-const authorized = { authorization: `Bearer ${TOKEN}` } as const;
 
 function initializeRequest(
   headers: Record<string, string> = authorized,
@@ -122,23 +124,41 @@ function toolsListRequest(
   );
 }
 
-function callCheckAvailabilityRequest(
+/** A tools/call request; conversationId null sends no _meta at all. */
+function callToolRequest(
+  name: ToolName,
   args: Record<string, unknown>,
-  headers: Record<string, string> = authorized,
+  options: {
+    headers?: Record<string, string>;
+    conversationId?: string | null;
+    caller?: string;
+  } = {},
 ): Request {
+  const callId = options.conversationId === undefined ? 3 : 5;
+  const params: Record<string, unknown> = { name, arguments: args };
+  if (options.conversationId !== null) {
+    const meta: Record<string, unknown> = {
+      telnyx_conversation_id: options.conversationId ?? CONVERSATION_ID,
+    };
+    if (options.caller !== undefined) {
+      meta.caller = options.caller;
+    }
+    params._meta = meta;
+  }
   return mcpPost(
-    {
-      jsonrpc: "2.0",
-      id: 3,
-      method: "tools/call",
-      params: {
-        name: "check_availability",
-        arguments: args,
-        _meta: { telnyx_conversation_id: CONVERSATION_ID },
-      },
-    },
-    headers,
+    { jsonrpc: "2.0", id: callId, method: "tools/call", params },
+    options.headers ?? authorized,
   );
+}
+
+/** The arguments of a stay, shared by booking tests. */
+function stayArgs(): Record<string, unknown> {
+  return {
+    room_type: "DELUXE_KING",
+    check_in: "2026-12-25",
+    check_out: "2026-12-27",
+    guest_last_name: SURNAME,
+  };
 }
 
 /** Parse a successful MCP response and hand back its JSON-RPC result. */
@@ -163,6 +183,11 @@ function textBlocks(result: Record<string, unknown>): { text: string }[] {
   return content ?? [];
 }
 
+/** Parsed log lines, stdout and stderr together, in order. */
+function logLines(lines: string[]): Record<string, unknown>[] {
+  return lines.map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+
 describe("handleMcp", () => {
   let stdoutLines: string[];
   let stderrLines: string[];
@@ -180,14 +205,14 @@ describe("handleMcp", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-    // The bearer token must never appear in any log line (AGENTS.md A1/A6).
+    // Neither the bearer token nor a guest surname may ever be logged.
     for (const line of [...stdoutLines, ...stderrLines]) {
       expect(line).not.toContain(TOKEN);
+      expect(line).not.toContain(SURNAME);
     }
   });
 
-  const deps = () =>
-    depsWith(hotelWithAvailability(AVAILABLE_ALL_TYPES), TOKEN);
+  const deps = () => depsWith(fakeHotel(), TOKEN);
 
   it("answers a GET with 405", async () => {
     const response = await handleMcp(
@@ -196,7 +221,7 @@ describe("handleMcp", () => {
     );
     expect(response.status).toBe(405);
     expect(stderrLines).toHaveLength(1);
-    expect(JSON.parse(stderrLines[0] as string)).toMatchObject({
+    expect(logLines(stderrLines)[0]).toMatchObject({
       event: "mcp.request",
       outcome: "bad_payload",
     });
@@ -208,7 +233,7 @@ describe("handleMcp", () => {
     expect(response.status).toBe(401);
     expect(await response.text()).toBe("");
     expect(stderrLines).toHaveLength(1);
-    expect(JSON.parse(stderrLines[0] as string)).toMatchObject({
+    expect(logLines(stderrLines)[0]).toMatchObject({
       level: "warn",
       event: "mcp.request",
       outcome: "unauthorized",
@@ -226,12 +251,12 @@ describe("handleMcp", () => {
   it("answers 401 when no bearer token is configured", async () => {
     const response = await handleMcp(
       initializeRequest(),
-      depsWith(hotelWithAvailability(AVAILABLE_ALL_TYPES), undefined),
+      depsWith(fakeHotel(), undefined),
     );
     expect(response.status).toBe(401);
   });
 
-  it("initializes and then lists check_availability", async () => {
+  it("initializes and then lists all three tools", async () => {
     const initialized = await handleMcp(initializeRequest(), deps());
     const initResult = await jsonRpcResult(initialized);
     expect(initResult.serverInfo).toMatchObject({ name: "telnyxview-hotel" });
@@ -239,23 +264,52 @@ describe("handleMcp", () => {
     const listed = await handleMcp(toolsListRequest(), deps());
     const listResult = await jsonRpcResult(listed);
     const tools = listResult.tools as Record<string, unknown>[];
-    expect(tools).toHaveLength(1);
-    expect(tools[0]).toMatchObject({ name: "check_availability" });
-    const inputSchema = tools[0]?.inputSchema as {
-      properties?: Record<string, unknown>;
-      required?: string[];
-    };
-    expect(Object.keys(inputSchema.properties ?? {})).toEqual([
+    expect(tools.map((tool) => tool.name)).toEqual([
+      "check_availability",
+      "book_room",
+      "get_booking",
+    ]);
+    const byName = new Map(
+      tools.map((tool) => [
+        tool.name as string,
+        tool.inputSchema as {
+          properties?: Record<string, unknown>;
+          required?: string[];
+        },
+      ]),
+    );
+    expect(
+      Object.keys(byName.get("check_availability")?.properties ?? {}),
+    ).toEqual(["check_in", "check_out", "room_type"]);
+    expect(byName.get("check_availability")?.required).toEqual([
       "check_in",
       "check_out",
-      "room_type",
     ]);
-    expect(inputSchema.required).toEqual(["check_in", "check_out"]);
+    expect(Object.keys(byName.get("book_room")?.properties ?? {})).toEqual([
+      "room_type",
+      "check_in",
+      "check_out",
+      "guest_last_name",
+    ]);
+    expect(byName.get("book_room")?.required).toEqual([
+      "room_type",
+      "check_in",
+      "check_out",
+      "guest_last_name",
+    ]);
+    expect(Object.keys(byName.get("get_booking")?.properties ?? {})).toEqual([
+      "booking_ref",
+      "guest_last_name",
+    ]);
+    expect(byName.get("get_booking")?.required).toEqual([
+      "booking_ref",
+      "guest_last_name",
+    ]);
   });
 
   it("answers a check_availability call with speakable text", async () => {
     const response = await handleMcp(
-      callCheckAvailabilityRequest({
+      callToolRequest("check_availability", {
         check_in: "2026-12-25",
         check_out: "2026-12-27",
       }),
@@ -270,9 +324,7 @@ describe("handleMcp", () => {
     );
     expect(result.structuredContent).toMatchObject({ status: "ok" });
 
-    const logged = stdoutLines.map(
-      (line) => JSON.parse(line) as Record<string, unknown>,
-    );
+    const logged = logLines(stdoutLines);
     expect(logged).toHaveLength(1);
     expect(logged[0]).toMatchObject({
       event: "mcp.request",
@@ -284,7 +336,7 @@ describe("handleMcp", () => {
 
   it("still shows only the requested room type when room_type is given", async () => {
     const response = await handleMcp(
-      callCheckAvailabilityRequest({
+      callToolRequest("check_availability", {
         check_in: "2026-12-25",
         check_out: "2026-12-27",
         room_type: "HARBOUR_SUITE",
@@ -300,11 +352,20 @@ describe("handleMcp", () => {
 
   it("answers an unavailable actor with an isError result and status 200", async () => {
     const response = await handleMcp(
-      callCheckAvailabilityRequest({
+      callToolRequest("check_availability", {
         check_in: "2026-12-25",
         check_out: "2026-12-27",
       }),
-      depsWith(throwingHotel(), TOKEN),
+      depsWith(
+        fakeHotel({
+          availability: vi.fn(
+            async (_input: unknown): Promise<Availability> => {
+              throw new Error("actor unreachable");
+            },
+          ),
+        }),
+        TOKEN,
+      ),
     );
     const result = await jsonRpcResult(response);
     expect(result.isError).toBe(true);
@@ -312,9 +373,7 @@ describe("handleMcp", () => {
       "could not be checked right now",
     );
 
-    const logged = stderrLines.map(
-      (line) => JSON.parse(line) as Record<string, unknown>,
-    );
+    const logged = logLines(stderrLines);
     expect(logged).toHaveLength(1);
     expect(logged[0]).toMatchObject({
       event: "mcp.request",
@@ -322,5 +381,324 @@ describe("handleMcp", () => {
       conversation_id: CONVERSATION_ID,
       error: "Error: actor unreachable",
     });
+  });
+
+  it("answers a confirmed book_room call with the spoken booking reference", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(fakeHotel({ book }), TOKEN),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "Booked: Deluxe King, 2026-12-25 to 2026-12-27. Your booking reference is TV-AB2C.",
+    );
+    expect(result.structuredContent).toMatchObject({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    });
+    expect(book).toHaveBeenCalledWith({
+      conversation_id: CONVERSATION_ID,
+      room_type: "DELUXE_KING",
+      check_in: "2026-12-25",
+      check_out: "2026-12-27",
+      guest_last_name: SURNAME,
+    });
+  });
+
+  it("answers a duplicate book_room call with the existing booking reference", async () => {
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(
+        fakeHotel({
+          book: vi.fn(async (_input: unknown): Promise<Book> => ({
+            status: "duplicate",
+            booking_ref: "TV-XYZ2",
+          })),
+        }),
+        TOKEN,
+      ),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "This call already has booking TV-XYZ2. Changes are not possible on this line.",
+    );
+    expect(result.structuredContent).toMatchObject({
+      status: "duplicate",
+      booking_ref: "TV-XYZ2",
+    });
+  });
+
+  it("answers an unavailable book_room call apologetically", async () => {
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      deps(),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "Sorry, that room is no longer available for those dates.",
+    );
+    expect(result.structuredContent).toMatchObject({ status: "unavailable" });
+  });
+
+  it("answers a book_room call outside the policy window like check_availability", async () => {
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(
+        fakeHotel({
+          book: vi.fn(async (_input: unknown): Promise<Book> => ({
+            status: "invalid",
+          })),
+        }),
+        TOKEN,
+      ),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "Those dates do not work for a stay: check-in must be today or later, and check-out within the next 30 days.",
+    );
+  });
+
+  it("refuses to book without a conversation id, never calling the actor", async () => {
+    const book = vi.fn(async (_input: unknown): Promise<Book> => ({
+      status: "confirmed",
+      booking_ref: "TV-AB2C",
+    }));
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs(), { conversationId: null }),
+      depsWith(fakeHotel({ book }), TOKEN),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBe(true);
+    expect(textBlocks(result)[0]?.text).toBe(
+      "I can't complete a booking on this line right now.",
+    );
+    expect(book).not.toHaveBeenCalled();
+
+    const logged = logLines(stderrLines);
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toMatchObject({
+      event: "mcp.request",
+      outcome: "tool_error",
+      error: "missing telnyx_conversation_id",
+    });
+  });
+
+  it("answers an actor throw inside book_room with an isError result", async () => {
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs()),
+      depsWith(
+        fakeHotel({
+          book: vi.fn(async (_input: unknown): Promise<Book> => {
+            throw new Error("actor unreachable");
+          }),
+        }),
+        TOKEN,
+      ),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBe(true);
+    expect(textBlocks(result)[0]?.text).toContain(
+      "could not be made right now",
+    );
+    expect(logLines(stderrLines)[0]).toMatchObject({ outcome: "tool_error" });
+  });
+
+  it("answers a found get_booking call with room, dates and reference", async () => {
+    const response = await handleMcp(
+      callToolRequest("get_booking", {
+        booking_ref: "TV-AB2C",
+        guest_last_name: SURNAME,
+      }),
+      depsWith(
+        fakeHotel({
+          getBooking: vi.fn(async (_input: unknown): Promise<GetBooking> => ({
+            status: "found",
+            booking: {
+              booking_ref: "TV-AB2C",
+              room_type: "HARBOUR_SUITE",
+              check_in: "2026-12-25",
+              check_out: "2026-12-27",
+            },
+          })),
+        }),
+        TOKEN,
+      ),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "Your booking TV-AB2C is a Harbour Suite, checking in 2026-12-25 and checking out 2026-12-27.",
+    );
+    expect(result.structuredContent).toMatchObject({ status: "found" });
+  });
+
+  it("answers get_booking the same way for an unknown or mismatched booking", async () => {
+    const response = await handleMcp(
+      callToolRequest("get_booking", {
+        booking_ref: "TV-QQQQ",
+        guest_last_name: SURNAME,
+      }),
+      deps(),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "I couldn't find a booking with that reference and surname.",
+    );
+    expect(result.structuredContent).toMatchObject({ status: "not_found" });
+  });
+
+  it("answers an actor throw inside get_booking with an isError result", async () => {
+    const response = await handleMcp(
+      callToolRequest("get_booking", {
+        booking_ref: "TV-AB2C",
+        guest_last_name: SURNAME,
+      }),
+      depsWith(
+        fakeHotel({
+          getBooking: vi.fn(async (_input: unknown): Promise<GetBooking> => {
+            throw new Error("actor unreachable");
+          }),
+        }),
+        TOKEN,
+      ),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBe(true);
+    expect(textBlocks(result)[0]?.text).toContain(
+      "could not be checked right now",
+    );
+    expect(logLines(stderrLines)[0]).toMatchObject({ outcome: "tool_error" });
+  });
+
+  /** Deps whose actor confirms bookings, with an optional guest recorder. */
+  function confirmedDeps(rememberGuest?: McpDeps["rememberGuest"]): McpDeps {
+    return {
+      hotel: fakeHotel({
+        book: vi.fn(async (_input: unknown): Promise<Book> => ({
+          status: "confirmed",
+          booking_ref: "TV-AB2C",
+        })),
+      }),
+      bearerToken: TOKEN,
+      rememberGuest,
+    };
+  }
+
+  it("remembers the guest with _meta.caller after a confirmed booking", async () => {
+    const rememberGuest = vi.fn(async () => {});
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs(), { caller: "+61 491 570 006" }),
+      confirmedDeps(rememberGuest),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "Booked: Deluxe King, 2026-12-25 to 2026-12-27. Your booking reference is TV-AB2C.",
+    );
+    expect(rememberGuest).toHaveBeenCalledTimes(1);
+    expect(rememberGuest).toHaveBeenCalledWith("+61 491 570 006", {
+      booking_ref: "TV-AB2C",
+      check_in: "2026-12-25",
+      check_out: "2026-12-27",
+    });
+  });
+
+  it("does not remember the guest on duplicate bookings", async () => {
+    const rememberGuest = vi.fn(async () => {});
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs(), { caller: "+61 491 570 006" }),
+      {
+        hotel: fakeHotel({
+          book: vi.fn(async (_input: unknown): Promise<Book> => ({
+            status: "duplicate",
+            booking_ref: "TV-XYZ2",
+          })),
+        }),
+        bearerToken: TOKEN,
+        rememberGuest,
+      },
+    );
+    await jsonRpcResult(response);
+    expect(rememberGuest).not.toHaveBeenCalled();
+  });
+
+  it("does not remember the guest on unavailable bookings", async () => {
+    const rememberGuest = vi.fn(async () => {});
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs(), { caller: "+61 491 570 006" }),
+      { hotel: fakeHotel(), bearerToken: TOKEN, rememberGuest },
+    );
+    await jsonRpcResult(response);
+    expect(rememberGuest).not.toHaveBeenCalled();
+  });
+
+  it("does not remember the guest when _meta.caller is absent or empty", async () => {
+    for (const request of [
+      callToolRequest("book_room", stayArgs()),
+      callToolRequest("book_room", stayArgs(), { caller: "" }),
+    ]) {
+      const rememberGuest = vi.fn(async () => {});
+      const response = await handleMcp(request, confirmedDeps(rememberGuest));
+      await jsonRpcResult(response);
+      expect(rememberGuest).not.toHaveBeenCalled();
+    }
+  });
+
+  it("keeps the confirmed booking intact even if remembering the guest fails", async () => {
+    const rememberGuest = vi.fn(async (): Promise<void> => {
+      throw new Error("recorder bug");
+    });
+    const response = await handleMcp(
+      callToolRequest("book_room", stayArgs(), { caller: "+61 491 570 006" }),
+      confirmedDeps(rememberGuest),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(textBlocks(result)[0]?.text).toBe(
+      "Booked: Deluxe King, 2026-12-25 to 2026-12-27. Your booking reference is TV-AB2C.",
+    );
+    expect(logLines(stderrLines)[0]).toMatchObject({
+      event: "mcp.remember_guest",
+      outcome: "kv_error",
+    });
+  });
+
+  it("normalizes spoken booking refs before looking them up", async () => {
+    const getBooking = vi.fn(async (_input: unknown): Promise<GetBooking> => ({
+      status: "found",
+      booking: {
+        booking_ref: "TV-ABCD",
+        room_type: "HARBOUR_SUITE",
+        check_in: "2026-12-25",
+        check_out: "2026-12-27",
+      },
+    }));
+    const deps = depsWith(fakeHotel({ getBooking }), TOKEN);
+    const expectedText =
+      "Your booking TV-ABCD is a Harbour Suite, checking in 2026-12-25 and checking out 2026-12-27.";
+    for (const spoken of ["tv abcd", "TVABCD", "TV-ABCD"]) {
+      const response = await handleMcp(
+        callToolRequest("get_booking", {
+          booking_ref: spoken,
+          guest_last_name: SURNAME,
+        }),
+        deps,
+      );
+      const result = await jsonRpcResult(response);
+      expect(getBooking).toHaveBeenLastCalledWith({
+        booking_ref: "TV-ABCD",
+        guest_last_name: SURNAME,
+      });
+      expect(textBlocks(result)[0]?.text).toBe(expectedText);
+    }
   });
 });
