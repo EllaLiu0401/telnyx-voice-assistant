@@ -8,6 +8,21 @@ const WEBHOOK_URL = "https://edge.example.com/webhook/dynamic-vars";
 // so every guest record is built against the Sydney date 2026-12-20, never the
 // real clock.
 const FIXED_NOW = new Date("2026-12-20T01:00:00Z");
+
+/**
+ * Expected dynamic-variables block for given variable values; today_sydney
+ * is FIXED_NOW's Sydney date, on every path (docs/contracts.md).
+ */
+function expectedVariables(
+  bookingEnabled: string,
+  guestStatus: string,
+): Record<string, string> {
+  return {
+    booking_enabled: bookingEnabled,
+    guest_status: guestStatus,
+    today_sydney: "2026-12-20",
+  };
+}
 const validBody = JSON.stringify({
   data: {
     payload: {
@@ -31,6 +46,7 @@ afterEach(() => {
 function kvReturning(value: unknown): AppDeps["kv"] {
   return {
     get: async () => value,
+    put: async () => undefined,
   };
 }
 
@@ -38,6 +54,20 @@ function kvReturning(value: unknown): AppDeps["kv"] {
 function kvSplit(flag: unknown, guest: unknown): AppDeps["kv"] {
   return {
     get: async (key) => (key === FLAG_BOOKING_ENABLED ? flag : guest),
+    put: async () => undefined,
+  };
+}
+
+/** Actor double with the stub's RPC shape: every method returns a Promise. */
+function fakeHotel(
+  overrides: Partial<AppDeps["hotel"]> = {},
+): AppDeps["hotel"] {
+  return {
+    availability: async () => ({ status: "invalid" }),
+    getBooking: async () => ({ status: "not_found" }),
+    book: async () => ({ status: "invalid" }),
+    ping: async () => "ok",
+    ...overrides,
   };
 }
 
@@ -48,7 +78,9 @@ function appWithKey(
   return createApp({
     getPublicKey: async () => ({ ok: true, key: signer.publicKeyBase64 }),
     getHmacKey: async () => ({ ok: true, key: "guest-hmac-test-key" }),
+    getMcpToken: async () => ({ ok: true, key: "mcp-bearer-test-token" }),
     kv,
+    hotel: fakeHotel(),
     now: () => FIXED_NOW,
     ...overrides,
   });
@@ -58,7 +90,9 @@ function appWithoutKey(cause: "secret_missing" | "secret_read_failed") {
   return createApp({
     getPublicKey: async () => ({ ok: false as const, cause }),
     getHmacKey: async () => ({ ok: true, key: "guest-hmac-test-key" }),
+    getMcpToken: async () => ({ ok: true, key: "mcp-bearer-test-token" }),
     kv: kvReturning("true"),
+    hotel: fakeHotel(),
     now: () => FIXED_NOW,
   });
 }
@@ -79,7 +113,7 @@ describe("route table", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+      dynamic_variables: expectedVariables("true", "unknown"),
     });
   });
 
@@ -89,10 +123,7 @@ describe("route table", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      dynamic_variables: {
-        booking_enabled: "unknown",
-        guest_status: "unknown",
-      },
+      dynamic_variables: expectedVariables("unknown", "unknown"),
     });
   });
 
@@ -117,6 +148,7 @@ describe("route table", () => {
         calls.push(key);
         throw new Error("kv must not be read on liveness probes");
       },
+      put: async () => undefined,
     };
     const app = appWithKey(kv);
     const health = await app.fetch(
@@ -132,19 +164,20 @@ describe("route table", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("answers 200 {kv:ok} on GET /health/deep when kv answers", async () => {
+  it("answers 200 {kv:ok,actor:ok} on GET /health/deep when both answer", async () => {
     const response = await appWithKey(kvReturning("true")).fetch(
       new Request("https://edge.example.com/health/deep"),
     );
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ kv: "ok" });
+    expect(await response.json()).toEqual({ kv: "ok", actor: "ok" });
   });
 
-  it("answers 503 {kv:fail} on GET /health/deep when the kv read throws", async () => {
+  it("answers 503 {kv:fail,actor:ok} on GET /health/deep when the kv read throws", async () => {
     const kv: AppDeps["kv"] = {
       get: async () => {
         throw new Error("kv down");
       },
+      put: async () => undefined,
     };
     const lines: string[] = [];
     vi.spyOn(console, "error").mockImplementation((line) =>
@@ -154,19 +187,90 @@ describe("route table", () => {
       new Request("https://edge.example.com/health/deep"),
     );
     expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({ kv: "fail" });
+    expect(await response.json()).toEqual({ kv: "fail", actor: "ok" });
     expect(lines).toHaveLength(1);
     const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
     expect(parsed.event).toBe("health.deep");
+    expect(parsed.node).toBe("kv");
     expect(parsed.outcome).toBe("kv_error");
     expect(parsed.error).toContain("kv down");
   });
 
-  it("answers 501 on POST /mcp", async () => {
-    const response = await appWithKey().fetch(
-      new Request("https://edge.example.com/mcp", { method: "POST" }),
+  it("answers 503 {kv:ok,actor:fail} on GET /health/deep when ping hangs past the timeout", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
     );
-    expect(response.status).toBe(501);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const pending = appWithKey(kvReturning("true"), {
+        hotel: {
+          ...fakeHotel(),
+          ping: () => new Promise<never>(() => {}),
+        },
+      }).fetch(new Request("https://edge.example.com/health/deep"));
+      // The kv probe resolves and clears its own timer on real macrotask
+      // turns, so spin until only the actor's 2000 ms timer is left.
+      while (vi.getTimerCount() !== 1) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+      await vi.advanceTimersByTimeAsync(2100);
+      const response = await pending;
+
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ kv: "ok", actor: "fail" });
+      expect(lines).toHaveLength(1);
+      const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+      expect(parsed.node).toBe("actor");
+      expect(parsed.outcome).toBe("actor_error");
+      expect(parsed.error).toContain("timed out");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("answers 401 on POST /mcp without a bearer token", async () => {
+    const response = await appWithKey().fetch(
+      new Request("https://edge.example.com/mcp", {
+        method: "POST",
+        body: "{}",
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    expect(response.status).toBe(401);
+  });
+
+  it("answers 405 on GET /mcp", async () => {
+    const response = await appWithKey().fetch(
+      new Request("https://edge.example.com/mcp"),
+    );
+    expect(response.status).toBe(405);
+    expect(response.headers.get("allow")).toBe("POST");
+  });
+
+  it("answers a bare 500 and logs one line when a handler throws unexpectedly", async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, "error").mockImplementation((line) =>
+      lines.push(String(line)),
+    );
+    const response = await appWithKey(kvReturning("true"), {
+      getMcpToken: () => {
+        throw new Error("token lookup exploded");
+      },
+    }).fetch(
+      new Request("https://edge.example.com/mcp", {
+        method: "POST",
+        body: "{}",
+        headers: { "content-type": "application/json" },
+      }),
+    );
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe("");
+    expect(lines).toHaveLength(1);
+    const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
+    expect(parsed.event).toBe("app.unhandled");
+    expect(parsed.outcome).toBe("bad_payload");
+    expect(parsed.error).toBe("Error: token lookup exploded");
   });
 
   it("answers 404 on unknown paths", async () => {
@@ -273,7 +377,7 @@ describe("webhook logging", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+      dynamic_variables: expectedVariables("true", "unknown"),
     });
     expect(lines).toHaveLength(2);
     const parsed = lines.map(
@@ -354,7 +458,7 @@ describe("webhook logging", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+      dynamic_variables: expectedVariables("true", "unknown"),
     });
     expect(lines).toHaveLength(1);
     const parsed = JSON.parse(lines[0]) as Record<string, unknown>;
@@ -372,7 +476,7 @@ describe("booking flag kv read", () => {
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+      dynamic_variables: expectedVariables("true", "unknown"),
     });
   });
 
@@ -381,7 +485,7 @@ describe("booking flag kv read", () => {
       post(validBody, await signer.signedHeaders(validBody)),
     );
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "false", guest_status: "unknown" },
+      dynamic_variables: expectedVariables("false", "unknown"),
     });
   });
 
@@ -390,7 +494,7 @@ describe("booking flag kv read", () => {
       post(validBody, await signer.signedHeaders(validBody)),
     );
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+      dynamic_variables: expectedVariables("true", "unknown"),
     });
   });
 
@@ -399,10 +503,7 @@ describe("booking flag kv read", () => {
       post(validBody, await signer.signedHeaders(validBody)),
     );
     expect(await response.json()).toEqual({
-      dynamic_variables: {
-        booking_enabled: "unknown",
-        guest_status: "unknown",
-      },
+      dynamic_variables: expectedVariables("unknown", "unknown"),
     });
   });
 
@@ -411,6 +512,7 @@ describe("booking flag kv read", () => {
       get: async () => {
         throw new Error("kv down");
       },
+      put: async () => undefined,
     };
     const lines: string[] = [];
     vi.spyOn(console, "error").mockImplementation((line) =>
@@ -423,10 +525,7 @@ describe("booking flag kv read", () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      dynamic_variables: {
-        booking_enabled: "unknown",
-        guest_status: "unknown",
-      },
+      dynamic_variables: expectedVariables("unknown", "unknown"),
     });
     const parsed = lines.map(
       (line) => JSON.parse(line) as Record<string, unknown>,
@@ -442,6 +541,7 @@ describe("booking flag kv read", () => {
     const headers = await signer.signedHeaders(validBody);
     const kv: AppDeps["kv"] = {
       get: () => new Promise<never>(() => {}),
+      put: async () => undefined,
     };
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
@@ -456,10 +556,7 @@ describe("booking flag kv read", () => {
 
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({
-        dynamic_variables: {
-          booking_enabled: "unknown",
-          guest_status: "unknown",
-        },
+        dynamic_variables: expectedVariables("unknown", "unknown"),
       });
     } finally {
       vi.useRealTimers();
@@ -475,6 +572,7 @@ describe("guest status", () => {
         keys.push(key);
         return key === FLAG_BOOKING_ENABLED ? "true" : null;
       },
+      put: async () => undefined,
     };
 
     const response = await appWithKey(kv).fetch(
@@ -482,7 +580,7 @@ describe("guest status", () => {
     );
 
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "new" },
+      dynamic_variables: expectedVariables("true", "new"),
     });
     const guestKeys = keys.filter((key) => key !== FLAG_BOOKING_ENABLED);
     expect(guestKeys).toHaveLength(1);
@@ -502,7 +600,7 @@ describe("guest status", () => {
     );
 
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "in_house" },
+      dynamic_variables: expectedVariables("true", "in_house"),
     });
   });
 
@@ -518,7 +616,7 @@ describe("guest status", () => {
     );
 
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "booked" },
+      dynamic_variables: expectedVariables("true", "booked"),
     });
   });
 
@@ -530,6 +628,7 @@ describe("guest status", () => {
         }
         throw new Error("kv down");
       },
+      put: async () => undefined,
     };
     const lines: string[] = [];
     vi.spyOn(console, "error").mockImplementation((line) =>
@@ -541,7 +640,7 @@ describe("guest status", () => {
     );
 
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "false", guest_status: "unknown" },
+      dynamic_variables: expectedVariables("false", "unknown"),
     });
     const guestLine = lines
       .map((line) => JSON.parse(line) as Record<string, unknown>)
@@ -569,7 +668,7 @@ describe("guest status", () => {
     );
 
     expect(await response.json()).toEqual({
-      dynamic_variables: { booking_enabled: "true", guest_status: "unknown" },
+      dynamic_variables: expectedVariables("true", "unknown"),
     });
     const guestLine = lines
       .map((line) => JSON.parse(line) as Record<string, unknown>)

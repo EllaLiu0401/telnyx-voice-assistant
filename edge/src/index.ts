@@ -1,8 +1,16 @@
 import { env } from "@telnyx/edge-runtime";
 import { z } from "zod";
-import { guestHmac, guestStatus, normalizePhone, todayInSydney } from "./guest";
-import { FLAG_BOOKING_ENABLED, guestKey } from "./keys";
+import {
+  guestHmac,
+  guestStatus,
+  makeGuestRecorder,
+  normalizePhone,
+  todayInSydney,
+} from "./guest";
+import type { HotelInventory } from "./hotel";
+import { FLAG_BOOKING_ENABLED, guestKey, HOTEL_ACTOR_NAME } from "./keys";
 import { log, maskPhone } from "./log";
+import { handleMcp } from "./mcp";
 import { withTimeout } from "./timeout";
 import { verifySignature } from "./verify";
 
@@ -16,18 +24,45 @@ type SecretLookup =
 
 type SecretReader = () => Promise<SecretLookup>;
 
+/**
+ * The HotelInventory calls this app makes: the three MCP methods plus the
+ * health probe. idFromName() hands back the stub synchronously, but every
+ * call on it crosses an RPC boundary, so even ping returns a Promise.
+ */
+export type HotelClient = Pick<
+  HotelInventory,
+  "availability" | "getBooking" | "book"
+> & {
+  ping(): Promise<"ok">;
+};
+
 /** Dependencies injected into the app so route handling stays testable. */
 export interface AppDeps {
   getPublicKey: SecretReader;
   /** Reader for the GUEST_HMAC_KEY secret; same caching shape as getPublicKey. */
   getHmacKey: SecretReader;
-  /** KV store backing flag and guest reads; the deployed app uses env.HOTEL_KV. */
-  kv: { get(key: string, options: { type: "json" }): Promise<unknown> };
+  /** Reader for the MCP_BEARER_TOKEN secret; a failed lookup becomes a 401 (AGENTS A3). */
+  getMcpToken: SecretReader;
+  /**
+   * KV store backing the flag and guest reads plus the single guest write;
+   * the deployed app uses env.HOTEL_KV.
+   */
+  kv: {
+    get(key: string, options: { type: "json" }): Promise<unknown>;
+    put(
+      key: string,
+      value: string,
+      options: { expirationTtl: number },
+    ): Promise<unknown>;
+  };
+  /** HotelInventory actor stub; built lazily like kv, never awaited itself. */
+  hotel: HotelClient;
   /** Clock source; the guest read uses it for "today" in Sydney. */
   now: () => Date;
 }
 
 type Route = {
+  /** "*" routes every method to the handler; the handler answers the rest. */
   method: string;
   path: string;
   /** Match path and everything below it; the liveness probe family shares one handler (AGENTS C3). */
@@ -39,6 +74,7 @@ type Route = {
 const DYNAMIC_VARIABLES = {
   bookingEnabled: "booking_enabled",
   guestStatus: "guest_status",
+  todaySydney: "today_sydney",
 } as const;
 
 // Webhook payloads are a few hundred bytes; anything bigger is refused before
@@ -96,58 +132,88 @@ export function createApp(deps: AppDeps): {
       handler: async () => new Response("ok", { status: 200 }),
     },
     {
-      method: "POST",
+      // Every method reaches handleMcp; it rejects anything but POST itself.
+      method: "*",
       path: "/mcp",
-      handler: async () => new Response("not implemented", { status: 501 }),
+      handler: (req) => handleMcpRequest(req, deps),
     },
   ];
 
   return {
     async fetch(req: Request): Promise<Response> {
-      const pathname = new URL(req.url).pathname;
-      const route = routes.find(
-        (candidate) =>
-          candidate.method === req.method &&
-          (candidate.path === pathname ||
-            (candidate.subtree === true &&
-              pathname.startsWith(candidate.path + "/"))),
-      );
-      if (!route) {
-        return new Response("not found", { status: 404 });
+      // One catch-all round the whole table: every handler degrades itself,
+      // so reaching here is a bug; answer a bare 500 with one log line and
+      // no internals (AGENTS D1).
+      try {
+        const pathname = new URL(req.url).pathname;
+        const route = routes.find(
+          (candidate) =>
+            (candidate.method === "*" || candidate.method === req.method) &&
+            (candidate.path === pathname ||
+              (candidate.subtree === true &&
+                pathname.startsWith(candidate.path + "/"))),
+        );
+        if (!route) {
+          return new Response("not found", { status: 404 });
+        }
+        return await route.handler(req);
+      } catch (err) {
+        log("app.unhandled", {
+          level: "error",
+          outcome: "bad_payload",
+          error: shortError(err),
+        });
+        return new Response(null, { status: 500 });
       }
-      return route.handler(req);
     },
   };
 }
 
+/** Probe budget: a hung dependency must not hold the platform's readiness check. */
+const HEALTH_PROBE_TIMEOUT_MS = 2000;
+
 /**
- * Readiness probe: one KV flag read under a short timeout; the Actor
- * reachability check joins here in the next milestone step (AGENTS A8).
+ * Readiness probe: the KV flag read and the Actor ping run in parallel, each
+ * under a short timeout; 200 only when both answer (AGENTS A8).
  */
 async function handleHealthDeep(deps: AppDeps): Promise<Response> {
+  const [kvOk, actorOk] = await Promise.all([
+    probeDependency("kv", "kv_error", () =>
+      deps.kv.get(FLAG_BOOKING_ENABLED, { type: "json" }),
+    ),
+    probeDependency("actor", "actor_error", () => deps.hotel.ping()),
+  ]);
+  return Response.json(
+    { kv: kvOk ? "ok" : "fail", actor: actorOk ? "ok" : "fail" },
+    { status: kvOk && actorOk ? 200 : 503 },
+  );
+}
+
+/** Probe one dependency under the budget; exactly one log line, never a throw. */
+async function probeDependency(
+  node: "kv" | "actor",
+  failureOutcome: "kv_error" | "actor_error",
+  run: () => Promise<unknown>,
+): Promise<boolean> {
   const startedAt = Date.now();
   try {
-    await withTimeout(
-      deps.kv.get(FLAG_BOOKING_ENABLED, { type: "json" }),
-      2000,
-      "health.kv",
-    );
+    await withTimeout(run(), HEALTH_PROBE_TIMEOUT_MS, `health.${node}`);
     log("health.deep", {
       level: "info",
-      node: "health",
+      node,
       outcome: "ok",
       latency_ms: Date.now() - startedAt,
     });
-    return Response.json({ kv: "ok" });
+    return true;
   } catch (err) {
     log("health.deep", {
       level: "error",
-      node: "health",
-      outcome: "kv_error",
+      node,
+      outcome: failureOutcome,
       error: shortError(err),
       latency_ms: Date.now() - startedAt,
     });
-    return Response.json({ kv: "fail" }, { status: 503 });
+    return false;
   }
 }
 
@@ -258,12 +324,15 @@ async function readGuestStatus(
   }
 }
 
-/** The safe answer for any failure: every variable "unknown" (AGENTS D1). */
-function unknownVariables(): { dynamic_variables: Record<string, string> } {
+/** The safe answer for any failure: every variable "unknown" (AGENTS D1) — except today, which never depends on KV. */
+function unknownVariables(todaySydney: string): {
+  dynamic_variables: Record<string, string>;
+} {
   return {
     dynamic_variables: {
       [DYNAMIC_VARIABLES.bookingEnabled]: "unknown",
       [DYNAMIC_VARIABLES.guestStatus]: "unknown",
+      [DYNAMIC_VARIABLES.todaySydney]: todaySydney,
     },
   };
 }
@@ -331,6 +400,10 @@ async function handleDynamicVars(
     return Response.json({ error: "invalid signature" }, { status: 401 });
   }
 
+  // The date comes from the injected clock alone, so every answered path —
+  // live, degraded or default — returns it, never "unknown" (AGENTS D1).
+  const todaySydney = todayInSydney(deps.now());
+
   // Only post-verification work runs inside this catch-all (AGENTS D1).
   try {
     let parsedBody: unknown;
@@ -344,7 +417,7 @@ async function handleDynamicVars(
         error: `json:${shortError(err)}`,
         latency_ms: latencyMs(),
       });
-      return Response.json(unknownVariables());
+      return Response.json(unknownVariables(todaySydney));
     }
 
     try {
@@ -375,6 +448,7 @@ async function handleDynamicVars(
         dynamic_variables: {
           [DYNAMIC_VARIABLES.bookingEnabled]: bookingEnabled,
           [DYNAMIC_VARIABLES.guestStatus]: guestStatusValue,
+          [DYNAMIC_VARIABLES.todaySydney]: todaySydney,
         },
       });
     } catch (err) {
@@ -385,7 +459,7 @@ async function handleDynamicVars(
         error: `schema:${shortError(err)}`,
         latency_ms: latencyMs(),
       });
-      return Response.json(unknownVariables());
+      return Response.json(unknownVariables(todaySydney));
     }
   } catch (err) {
     // The call must survive any unexpected failure with usable defaults (AGENTS D1).
@@ -396,8 +470,32 @@ async function handleDynamicVars(
       error: shortError(err),
       latency_ms: latencyMs(),
     });
-    return Response.json(unknownVariables());
+    return Response.json(unknownVariables(todaySydney));
   }
+}
+
+/**
+ * Assemble the per-request MCP deps: a failed secret lookup degrades to
+ * undefined — the caller then sees a 401 and the guest write is skipped —
+ * instead of the request crashing (AGENTS A3, D1).
+ */
+async function handleMcpRequest(
+  req: Request,
+  deps: AppDeps,
+): Promise<Response> {
+  const [mcpToken, hmacSecret] = await Promise.all([
+    deps.getMcpToken(),
+    deps.getHmacKey(),
+  ]);
+  return handleMcp(req, {
+    hotel: deps.hotel,
+    bearerToken: mcpToken.ok ? mcpToken.key : undefined,
+    rememberGuest: makeGuestRecorder({
+      kv: deps.kv,
+      getHmacKey: () => (hmacSecret.ok ? hmacSecret.key : undefined),
+      now: deps.now,
+    }),
+  });
 }
 
 // Tied to telnyx-env.d.ts, so `telnyx-edge types` regenerations keep it in sync.
@@ -431,11 +529,23 @@ async function cachedSecret(name: SecretName): Promise<SecretLookup> {
 const app = createApp({
   getPublicKey: () => cachedSecret("TELNYX_PUBLIC_KEY"),
   getHmacKey: () => cachedSecret("GUEST_HMAC_KEY"),
+  getMcpToken: () => cachedSecret("MCP_BEARER_TOKEN"),
   // Lazy on purpose: touching env.HOTEL_KV at module load would crash every
   // route on a binding problem; here the failure surfaces as a logged
-  // kv_error inside readBookingFlag instead.
+  // kv_error inside the handlers instead.
   kv: {
     get: (key, options) => env.HOTEL_KV.get(key, options),
+    put: (key, value, options) => env.HOTEL_KV.put(key, value, options),
+  },
+  // idFromName() is synchronous, so the stub is never awaited; the failure
+  // of a broken binding likewise surfaces inside the calling handler.
+  hotel: {
+    availability: (input) =>
+      env.HOTEL.idFromName(HOTEL_ACTOR_NAME).availability(input),
+    getBooking: (input) =>
+      env.HOTEL.idFromName(HOTEL_ACTOR_NAME).getBooking(input),
+    book: (input) => env.HOTEL.idFromName(HOTEL_ACTOR_NAME).book(input),
+    ping: () => env.HOTEL.idFromName(HOTEL_ACTOR_NAME).ping(),
   },
   now: () => new Date(),
 });
