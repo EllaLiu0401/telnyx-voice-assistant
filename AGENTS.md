@@ -2,13 +2,14 @@
 
 ## Mission
 
-Phone-callable Telnyx AI Assistant for the fictional Telnyxview Hotel Sydney: booking hotline + in-house guest requests, English.
+Phone-callable Telnyx AI Assistant for the fictional Telnyxview Hotel Sydney: booking hotline (availability, booking, lookup) plus brief hotel info; in-house guests are asked to dial 0 for reception — no request taking, English.
 Routing lives in the Telnyx Conversation Workflow (JSON in this repo, pushed by script); the dynamic-variables webhook, the MCP server and the Actor live in one Telnyx Edge `telnyx.toml` project. Never re-implement routing in code.
 
 ## Source of truth
 
 - docs/contracts.md — routes, dynamic variables, KV keys, Actor API, tools, log schema. If code and contracts disagree, stop and ask.
 - docs/debug-log.md — every bug gets an entry.
+- docs/platform-shapes.md — verified Telnyx API shapes; check before coding against an API (E5).
 - Official Telnyx docs and examples win over memory. If unsure about a Telnyx API, say so and ask; never invent fields.
 
 ## Stack
@@ -44,9 +45,9 @@ Routing lives in the Telnyx Conversation Workflow (JSON in this repo, pushed by 
 ### C. Write it once
 
 - C1 Scripts call the Telnyx API only through one official SDK client in `scripts/lib/telnyx.ts`. No hand-written fetch to api.telnyx.com.
-- C2 Edge code makes outbound calls only through one `callWithTimeout()` (AbortSignal.timeout + log).
+- C2 Edge code makes outbound calls only through one `withTimeout()` helper (`edge/src/timeout.ts`); callers log timeouts.
 - C3 One entry file (`edge/src/index.ts`), one route table: `/webhook/dynamic-vars`, `/mcp`, `/health`. Auth and validation are shared functions.
-- C4 One `log(event, fields)` with exactly these fields: ts, level, event, conversation_id, caller_masked, node, outcome, latency_ms, error.
+- C4 One `log(event, fields)` with exactly these fields: ts, level, event, conversation_id, caller_masked, node, outcome, latency_ms, error, booking_enabled, guest_status. The last two carry the just-computed webhook variables and are set only on `webhook.dynamic_vars` lines; everywhere else they are null.
 - C5 MCP tools build results only with `reply(text, data)` and `fail(text)`.
 - C6 No new dependency without a one-line justification. Prefer official packages.
 
