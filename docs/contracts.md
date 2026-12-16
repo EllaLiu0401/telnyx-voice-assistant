@@ -82,7 +82,7 @@ The Telnyx Edge runtime exposes no background-task API (no waitUntil) as of 2026
 
 ## Booking reference
 
-Format: `TV-` + 4 uppercase base32 characters.
+Format: `TV-` + 4 uppercase base32 characters. The `get_booking` tool repairs a misheard or dropped `TV` prefix before the Actor call (see `get_booking` spoken-input repair).
 
 ## MCP tools
 
@@ -90,7 +90,7 @@ Format: `TV-` + 4 uppercase base32 characters.
 | -------------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `check_availability` | `check_in, check_out, room_type?`                                    | reads `v1/flags/booking_enabled` first, with the same readBookingFlag as `book_room` (2500 ms budget, fail-open on `"unknown"`): `false` → no Actor call and the reply "New bookings are paused today. I can still look up an existing booking." (`paused` on the `mcp.tool` line); `true` or `unknown` → reads `availability` |
 | `book_room`          | `room_type, check_in, check_out, guest_last_name, spelled_last_name` | the spelled-surname check (below) runs first; then the flag: `false` → no Actor call and the reply "New bookings are paused today. I can still look up an existing booking." (`paused` on the `mcp.tool` line); `true` or `unknown` (KV failed, fail open like the webhook) → calls `book`                                     |
-| `get_booking`        | `booking_ref, guest_last_name`                                       | requires both; never trust model-supplied IDs (AGENTS.md A5)                                                                                                                                                                                                                                                                   |
+| `get_booking`        | `booking_ref, guest_last_name, spelled_last_name?`                   | requires ref and surname; a valid `spelled_last_name` is used as the surname instead of `guest_last_name`, and the spoken ref is repaired to the canonical `TV-` form before the Actor call (see `get_booking` spoken-input repair); never trust model-supplied IDs (AGENTS.md A5)                                             |
 
 No other tool exists. In-house guest requests have no tool: the workflow's in_house prompt sends them to reception (dial 0 from the room phone).
 
@@ -103,6 +103,14 @@ Conversation id comes from `params._meta.telnyx_conversation_id`; the caller, us
 Surname comparison uses one shared normaliser (`edge/src/surname.ts`), the same form the Actor's surname matching uses: Unicode NFD, strip combining marks, keep letters A–Z only, uppercase. It only makes matching more lenient, so existing bookings still match: `O'Brien` == `Obrien`, `Muñoz` == `M-U-N-O-Z`, `Smith-Jones` == `SMITHJONES`.
 
 Validated before the flag read and before any Actor call: every non-ignored token must be one letter A–Z (case-insensitive), the spelling must carry at least 2 letters, the normalized spelling must equal the normalized `guest_last_name`, and `guest_last_name` must not itself look like a spelling (two or more tokens, every token one letter, e.g. `T-A-Y-L-O-R`). If any check fails the Actor is never called, the `mcp.tool` line says `spelling_mismatch`, and the normal (not error) reply is: "The spelled surname does not match the name. Read the spelling back to the caller letter by letter, get a clear yes, then call book_room again with matching guest_last_name and spelled_last_name."
+
+### `get_booking` spoken-input repair (I-19)
+
+Two repairs fix what the caller already said — the prompt makes the caller confirm both in a read-back — and neither can turn a wrong ref plus wrong surname into a found booking.
+
+`booking_ref`: uppercase, drop spaces, dots and dashes; when the compacted value is six base32 characters (A–Z, 2–7) behind any two-letter prefix — STT mishearing the fixed `TV`, e.g. `TB-OBXJ` — or exactly four base32 characters — the prefix dropped entirely, e.g. `O B X J` — the tool re-prefixes it to `TV-` plus the last four. Anything else reaches the Actor unchanged and answers `not_found` like any unknown ref.
+
+`spelled_last_name`: optional; when it is a valid spelling (the same token rules as `book_room`), its letters are passed to the Actor as the surname, so a misheard spoken name (`Tyler` for `Taylor`) still matches through the shared normaliser. When it is missing or invalid, `guest_last_name` passes through unchanged. A wrong ref and a wrong surname still answer the identical `not_found` text (AGENTS.md A5); a ref still outside the canonical `TV-` base32 format after repair logs `invalid` on the `mcp.tool` line while the spoken answer stays `not_found`.
 
 ## Secrets (names only)
 

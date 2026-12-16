@@ -162,9 +162,9 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Symptom: a returning guest (`guest_status="booked"`) said "I'm just calling again" twice, and Anna never proactively offered to look up the upcoming booking (PH10, PARTIAL).
 - Signal (log line / metric): conv ac157096 — `webhook.dynamic_vars` computed `guest_status="booked"` correctly; no lookup offered or attempted.
 - Hypothesis: the `{{guest_status}}` rule in the intent prompt did not take effect.
-- Evidence: PH10 in docs/test-report.md (section 4); conversation ac157096.
-- Fix: fixed in M8, pending retest (PH10).
-- Guardrail: PH10 retest must show Anna offering the lookup when guest_status is booked.
+- Evidence: PH10 in docs/test-report.md (section 4); conversation ac157096. Likely cause (Telnyx docs document {{variable}} interpolation only for assistant-level instructions, greeting, tools and speak/tool messages; the routing fix below then worked): `{{guest_status}}` in prompt-node instructions is not interpolated — the model received the literal placeholder text, never the computed value.
+- Fix: the returning node routes on the webhook variable instead (expression edge on `guest_status == "booked"`), commit 690540e; PH10 passed on 2026-12-16 (call aa8b9321: flow greeting -> returning, first reply offered the lookup).
+- Guardrail: computed webhook variables reach the model only through routing (expression edges, AGENTS D3), never by writing `{{variables}}` into prompt-node instructions; PH10 retest must show Anna offering the lookup when guest_status is booked.
 
 ### 2026-12-15 — I-16: read-back rules regressed intermittently on voice
 
@@ -195,3 +195,13 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Evidence: PH12 and I-18 in docs/test-report.md (section 4); conversations d076c0e3, 0ddae197, cf59a7c9.
 - Fix: accepted.
 - Guardrail: no action planned; if routing nodes change, edges stay deterministic variable comparisons (AGENTS D3).
+
+### 2026-12-16 — I-19: lookup failed on a misheard surname and reference prefix
+
+- Date: 2026-12-16
+- Symptom: phone lookup — the caller said "Taylor" and spelled it T-A-Y-L-O-R, but STT returned "Tyler" and get_booking {TV-OBXJ, Tyler} answered not_found; on the retry STT turned the spoken "T V" into "T B" and the ref TB-OBXJ was rejected as invalid.
+- Signal (log line / metric): call aa8b9321 — `mcp.tool get_booking not_found`, then `mcp.tool get_booking invalid` on the retry.
+- Hypothesis: get_booking trusted two STT outputs the caller had already corrected: the spoken surname (book_room has preferred the spelled letters since M8) and the ref prefix (the hotel only ever issues TV-, so any two-letter prefix in front of the four base32 characters is a misheard TV).
+- Evidence: call aa8b9321 — the caller spelled T-A-Y-L-O-R letter by letter; book_room already passes the spelling's letters through the shared normaliser, get_booking passed the raw spoken name.
+- Fix: get_booking takes an optional spelled_last_name and passes its letters to the Actor when the spelling is valid, falling back to guest_last_name when it is missing or invalid; normalizeBookingRef re-prefixes a two-letter-prefixed six-character base32 compact, or a bare four-character one, to TV- plus the last four; the lookup node and the global get_booking rule now ask for the spelling, read the reference and the spelling back letter by letter, and pass spelled_last_name.
+- Guardrail: both repairs fix caller-supplied input only — a wrong ref and a wrong surname still answer the identical not_found text (AGENTS A5), invalid spellings never reach the Actor, and a ref still outside the canonical format logs invalid while the spoken answer stays not_found; retest on a real phone call (AGENTS D6).
