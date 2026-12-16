@@ -23,10 +23,10 @@ Split by rule: concurrent read-modify-write on one entity → Actor; read-heavy 
 
 - Telnyx docs, <https://developers.telnyx.com/public/llms/compute/functions-full.txt> (KV guidance): _"Don't build counters, locks, or rate limiters on KV: it has no transactions or compare-and-swap, and concurrent writers to one key are last-write-wins."_
 - Same doc (Actors): _"one instance per name, one call at a time. For counters, per-user state, and anything that needs a serialized owner."_
-- `edge/src/keys.ts:2` (`FLAG_BOOKING_ENABLED`), `edge/src/keys.ts:8` (`HOTEL_ACTOR_NAME`), `edge/src/guest.ts:176-178` (guest key + `expirationTtl`).
-- `edge/src/hotel.ts:274` `book()`; `edge/src/hotel.ts:308-328` idempotency per `conversation_id`; `edge/src/hotel.ts:364` single `put`.
-- Tests: `edge/test/hotel.test.ts:198` (third booking on a full night is `unavailable`), `edge/test/hotel.test.ts:242` (replay returns the same ref, room counted once), `edge/test/hotel.test.ts:276` (different dates still `duplicate`), `edge/test/hotel.test.ts:354` (`put` exactly once per new booking).
-- Read-back before booking: `assistant/assistant.json:5` (spell the surname, read back room/dates/total, explicit yes in a separate turn before `book_room`).
+- `edge/src/keys.ts` — `FLAG_BOOKING_ENABLED` and `HOTEL_ACTOR_NAME`; the guest key (`guestKey`) and the `expirationTtl` write live in `makeGuestRecorder` (`edge/src/guest.ts`).
+- `HotelInventory.book()` in `edge/src/hotel.ts` — availability check, the idempotency decision per `conversation_id`, and the single `put` that lands counters, booking and idempotency key together.
+- Tests in `edge/test/hotel.test.ts`: "confirms two books on one night and reports the third unavailable", "replays the same conversation and stay as confirmed with the same ref, counting the room once", "answers duplicate with the first ref for the same conversation and other dates", "calls put exactly once per new booking".
+- Read-back before booking: the global instructions in `assistant/assistant.json` (spell the surname, read back room/dates/total, explicit yes in a separate turn before `book_room`).
 
 ## Conflict prevention, three layers
 

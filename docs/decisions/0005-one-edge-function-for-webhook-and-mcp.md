@@ -17,8 +17,8 @@ B. One entry file (`edge/src/index.ts`), one route table: `/webhook/dynamic-vars
 
 ## Why
 
-- `edge/src/index.ts:117-137` defines the three routes in one table; the `/health` fast-path stays dependency-free (A8).
-- `edge/src/mcp.ts:112-115` extracts the Bearer token, and `edge/src/mcp.ts:512` returns 401 when it is missing; the token is read as a secret via `deps.getMcpToken` (`edge/src/index.ts:44`).
+- The `routes` table in `buildApp` (`edge/src/index.ts`) defines the three routes in one place; the `/health` fast-path stays dependency-free (A8).
+- `bearerFrom` (`edge/src/mcp.ts`) extracts the Bearer token, and `handleMcp` (`edge/src/mcp.ts`) returns 401 when it is missing or wrong; the token is read as a secret via the `getMcpToken` dependency (`edge/src/index.ts`).
 - Telnyx platform guidance supports one function serving multiple callbacks: the Edge AI-assistant guide points "both the dynamic variables webhook and the webhook tool call" at one function URL (<https://developers.telnyx.com/public/llms/compute/functions-full.txt>, guide "AI Assistants and Edge Compute").
 - Shared auth means every route gets the same signature/bearer checks and the same `log()` fields (C4), and one stateless process shape is what the Actor pattern needs (D2).
 
