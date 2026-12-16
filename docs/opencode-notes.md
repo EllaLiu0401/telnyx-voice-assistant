@@ -23,7 +23,7 @@ I decided the allocation on 2026-12-14 from `GET /v2/ai/models` prices (USD per 
 
 Feedback for the Telnyx team (login echo, stale "Recommended 5" preset, missing `/telnyx` TUI command, silent fallback outside the repo, plugin failure on OpenCode 2.5.1, `/review` shadowed, the reasoning-budget stall, spend visibility) now lives in [process/opencode-feedback.md](process/opencode-feedback.md). The stall is kept here because it shaped the config:
 
-### 7. GLM-5.3 "stalls" — the biggest issue
+### 7. GLM-5.3 "stalls" — the most impactful finding
 
 **What happened.** GLM-5.3 thought for 1-3 minutes and ended without writing anything. It happened about 8 times across M0 and M3.
 

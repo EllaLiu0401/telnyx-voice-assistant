@@ -4,7 +4,7 @@
 
 ## Context
 
-The project drives its work through OpenCode with the `@telnyx/opencode` plugin. A 2.x upgrade was tested once and broke the plugin.
+The project drives its work through OpenCode with the `@telnyx/opencode` plugin. A 2.x upgrade was tested once; the plugin failed to load (see F5 in [../process/opencode-feedback.md](../process/opencode-feedback.md)).
 
 ## Options
 

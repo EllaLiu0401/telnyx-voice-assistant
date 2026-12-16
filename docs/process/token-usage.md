@@ -1,6 +1,6 @@
 # Token usage on this project
 
-How we planned and spent inference tokens while building the Telnyxview Hotel assistant on Telnyx Inference (OpenCode 1.19.6, `@telnyx/opencode` 0.1.6). Feedback for the Telnyx team: [opencode-feedback.md](opencode-feedback.md). Model notes: [../opencode-notes.md](../opencode-notes.md).
+How we budgeted and spent inference tokens while building the Telnyxview Hotel assistant on Telnyx Inference (OpenCode 1.19.6, `@telnyx/opencode` 0.1.6). Feedback for the Telnyx team: [opencode-feedback.md](opencode-feedback.md). Model notes: [../opencode-notes.md](../opencode-notes.md).
 
 ## Model per window
 
@@ -18,8 +18,6 @@ How we planned and spent inference tokens while building the Telnyxview Hotel as
 - Small prompts touching 1-2 files; larger features split into steps.
 
 ## Spend (USD, from the Telnyx usage API)
-
-_To be updated at submission._
 
 | When (UTC)                    | Cumulative inference charges (USD) |
 | ----------------------------- | ---------------------------------- |
@@ -43,4 +41,4 @@ _To be updated at submission._
 
 ## Lesson
 
-Most waste came from reasoning stalls before the `max_tokens` fix: whole turns went into reasoning with zero visible output. After setting `agent.max_tokens` to 32768, the same prompts finished on the first try.
+Most avoidable spend came from reasoning stalls before the `max_tokens` fix: whole turns went into reasoning with zero visible output. After setting `agent.max_tokens` to 32768, the same prompts finished on the first try.

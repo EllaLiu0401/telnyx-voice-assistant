@@ -16,6 +16,6 @@ How the team used OpenCode (pinned to 1.19.6, see ADR-0002) to build the Telnyxv
   | Assistant & scripts | `assistant/`, `scripts/` | Kimi-K2.6     |
   | Docs & commits      | `docs/`, commits         | GLM-5.3-Flash |
 
-- **Humans decide.** Deploys, secrets and spending need explicit approval (AGENTS A9); agents never call Telnyx write APIs on their own.
+- **Humans decide.** Deploys, secrets and credit spend need explicit approval (AGENTS A9); agents never call Telnyx write APIs on their own.
 
-See also [opencode-notes.md](../opencode-notes.md) for model choices and what worked; feedback and token numbers go into the planned process/opencode-feedback.md, process/token-usage.md and process/model-comparison.md.
+See also [opencode-notes.md](../opencode-notes.md) for model choices and what worked; feedback and token numbers live in [process/opencode-feedback.md](opencode-feedback.md), [process/token-usage.md](token-usage.md) and [process/model-comparison.md](model-comparison.md).
