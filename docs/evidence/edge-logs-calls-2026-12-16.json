@@ -1,0 +1,1270 @@
+{
+ "source": "edge-runtime",
+ "note": "filtered to the listed conversation ids; caller numbers appear only as caller_masked",
+ "lines": [
+  {
+   "timestamp": "2026-12-16T00:34:49.244Z",
+   "line": {
+    "ts": "2026-12-16T00:34:49.129Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "228907fc-3eb7-4e4f-9532-fcdb7c47e8de",
+    "caller_masked": "***567",
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 926,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:34:49.721Z",
+   "line": {
+    "ts": "2026-12-16T00:34:49.603Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "228907fc-3eb7-4e4f-9532-fcdb7c47e8de",
+    "caller_masked": "***567",
+    "node": "guest",
+    "outcome": "ok",
+    "latency_ms": 1373,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:34:49.722Z",
+   "line": {
+    "ts": "2026-12-16T00:34:49.604Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "228907fc-3eb7-4e4f-9532-fcdb7c47e8de",
+    "caller_masked": "***567",
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 2292,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "booked"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:38:09.006Z",
+   "line": {
+    "ts": "2026-12-16T00:38:08.892Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "132f488c-9bda-4ea7-9ee6-a32ead5561c1",
+    "caller_masked": "***567",
+    "node": "guest",
+    "outcome": "ok",
+    "latency_ms": 900,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:38:09.007Z",
+   "line": {
+    "ts": "2026-12-16T00:38:08.894Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "132f488c-9bda-4ea7-9ee6-a32ead5561c1",
+    "caller_masked": "***567",
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 902,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:38:09.007Z",
+   "line": {
+    "ts": "2026-12-16T00:38:08.894Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "132f488c-9bda-4ea7-9ee6-a32ead5561c1",
+    "caller_masked": "***567",
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 905,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "booked"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:39:31.715Z",
+   "line": {
+    "ts": "2026-12-16T00:39:31.657Z",
+    "level": "info",
+    "event": "mcp.tool",
+    "conversation_id": "132f488c-9bda-4ea7-9ee6-a32ead5561c1",
+    "caller_masked": null,
+    "node": "get_booking",
+    "outcome": "found",
+    "latency_ms": 816,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:39:31.717Z",
+   "line": {
+    "ts": "2026-12-16T00:39:31.659Z",
+    "level": "info",
+    "event": "mcp.request",
+    "conversation_id": "132f488c-9bda-4ea7-9ee6-a32ead5561c1",
+    "caller_masked": null,
+    "node": "mcp",
+    "outcome": "ok",
+    "latency_ms": 822,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:34.894Z",
+   "line": {
+    "ts": "2026-12-16T01:08:34.638Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "2d702b06-8bf5-4763-97ee-3c877ff678b6",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 933,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:34.897Z",
+   "line": {
+    "ts": "2026-12-16T01:08:34.640Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "2d702b06-8bf5-4763-97ee-3c877ff678b6",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 1675,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:38.821Z",
+   "line": {
+    "ts": "2026-12-16T01:08:38.743Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "2d702b06-8bf5-4763-97ee-3c877ff678b6",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 830,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:38.821Z",
+   "line": {
+    "ts": "2026-12-16T01:08:38.743Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "2d702b06-8bf5-4763-97ee-3c877ff678b6",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 831,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:50.993Z",
+   "line": {
+    "ts": "2026-12-16T01:08:50.918Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "8c07599a-0b4c-4f6d-a126-c3d6fbb0892f",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 819,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:50.996Z",
+   "line": {
+    "ts": "2026-12-16T01:08:50.919Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "8c07599a-0b4c-4f6d-a126-c3d6fbb0892f",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 823,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:54.509Z",
+   "line": {
+    "ts": "2026-12-16T01:08:54.434Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "8c07599a-0b4c-4f6d-a126-c3d6fbb0892f",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 751,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:54.511Z",
+   "line": {
+    "ts": "2026-12-16T01:08:54.435Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "8c07599a-0b4c-4f6d-a126-c3d6fbb0892f",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 753,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:58.034Z",
+   "line": {
+    "ts": "2026-12-16T01:08:57.948Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "8c07599a-0b4c-4f6d-a126-c3d6fbb0892f",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 846,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:08:58.036Z",
+   "line": {
+    "ts": "2026-12-16T01:08:57.955Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "8c07599a-0b4c-4f6d-a126-c3d6fbb0892f",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 854,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:09:01.355Z",
+   "line": {
+    "ts": "2026-12-16T01:09:01.279Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "8c07599a-0b4c-4f6d-a126-c3d6fbb0892f",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 783,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:09:01.356Z",
+   "line": {
+    "ts": "2026-12-16T01:09:01.280Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "8c07599a-0b4c-4f6d-a126-c3d6fbb0892f",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 801,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:25.762Z",
+   "line": {
+    "ts": "2026-12-16T01:13:25.693Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "163af381-78bb-44ad-982a-a67d49265a5c",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 1628,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:25.764Z",
+   "line": {
+    "ts": "2026-12-16T01:13:25.693Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "163af381-78bb-44ad-982a-a67d49265a5c",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 1629,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:29.349Z",
+   "line": {
+    "ts": "2026-12-16T01:13:29.279Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "163af381-78bb-44ad-982a-a67d49265a5c",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 1507,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:29.35Z",
+   "line": {
+    "ts": "2026-12-16T01:13:29.279Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "163af381-78bb-44ad-982a-a67d49265a5c",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 1509,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:32.151Z",
+   "line": {
+    "ts": "2026-12-16T01:13:32.081Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "163af381-78bb-44ad-982a-a67d49265a5c",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 848,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:32.153Z",
+   "line": {
+    "ts": "2026-12-16T01:13:32.082Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "163af381-78bb-44ad-982a-a67d49265a5c",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 850,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:35.116Z",
+   "line": {
+    "ts": "2026-12-16T01:13:35.046Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "163af381-78bb-44ad-982a-a67d49265a5c",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 755,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:35.118Z",
+   "line": {
+    "ts": "2026-12-16T01:13:35.047Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "163af381-78bb-44ad-982a-a67d49265a5c",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 757,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:39.895Z",
+   "line": {
+    "ts": "2026-12-16T01:13:39.825Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "5b40e567-6d4e-48e4-bbf3-28190a33e464",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 825,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:39.896Z",
+   "line": {
+    "ts": "2026-12-16T01:13:39.826Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "5b40e567-6d4e-48e4-bbf3-28190a33e464",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 827,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:42.818Z",
+   "line": {
+    "ts": "2026-12-16T01:13:42.748Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "5b40e567-6d4e-48e4-bbf3-28190a33e464",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 749,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:42.819Z",
+   "line": {
+    "ts": "2026-12-16T01:13:42.749Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "5b40e567-6d4e-48e4-bbf3-28190a33e464",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 751,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:46.367Z",
+   "line": {
+    "ts": "2026-12-16T01:13:46.296Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "5b40e567-6d4e-48e4-bbf3-28190a33e464",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 856,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:46.367Z",
+   "line": {
+    "ts": "2026-12-16T01:13:46.296Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "5b40e567-6d4e-48e4-bbf3-28190a33e464",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 858,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:49.567Z",
+   "line": {
+    "ts": "2026-12-16T01:13:49.498Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "5b40e567-6d4e-48e4-bbf3-28190a33e464",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 778,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:49.568Z",
+   "line": {
+    "ts": "2026-12-16T01:13:49.498Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "5b40e567-6d4e-48e4-bbf3-28190a33e464",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 779,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:53.955Z",
+   "line": {
+    "ts": "2026-12-16T01:13:53.885Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "946fb73d-bd1c-427b-ab08-1aedfdb09438",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 844,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:53.956Z",
+   "line": {
+    "ts": "2026-12-16T01:13:53.886Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "946fb73d-bd1c-427b-ab08-1aedfdb09438",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 847,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:56.993Z",
+   "line": {
+    "ts": "2026-12-16T01:13:56.923Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "946fb73d-bd1c-427b-ab08-1aedfdb09438",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 752,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:13:56.993Z",
+   "line": {
+    "ts": "2026-12-16T01:13:56.923Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "946fb73d-bd1c-427b-ab08-1aedfdb09438",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 754,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:00.24Z",
+   "line": {
+    "ts": "2026-12-16T01:14:00.170Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "946fb73d-bd1c-427b-ab08-1aedfdb09438",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 827,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:00.247Z",
+   "line": {
+    "ts": "2026-12-16T01:14:00.173Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "946fb73d-bd1c-427b-ab08-1aedfdb09438",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 834,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:03.603Z",
+   "line": {
+    "ts": "2026-12-16T01:14:03.534Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "946fb73d-bd1c-427b-ab08-1aedfdb09438",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 770,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:03.605Z",
+   "line": {
+    "ts": "2026-12-16T01:14:03.535Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "946fb73d-bd1c-427b-ab08-1aedfdb09438",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 772,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:07.589Z",
+   "line": {
+    "ts": "2026-12-16T01:14:07.519Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "03e89d37-4532-4a03-9dcd-5d69295b39d1",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 757,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:07.597Z",
+   "line": {
+    "ts": "2026-12-16T01:14:07.520Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "03e89d37-4532-4a03-9dcd-5d69295b39d1",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 759,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:10.822Z",
+   "line": {
+    "ts": "2026-12-16T01:14:10.752Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "03e89d37-4532-4a03-9dcd-5d69295b39d1",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 744,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:10.822Z",
+   "line": {
+    "ts": "2026-12-16T01:14:10.752Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "03e89d37-4532-4a03-9dcd-5d69295b39d1",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 745,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:13.677Z",
+   "line": {
+    "ts": "2026-12-16T01:14:13.607Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "03e89d37-4532-4a03-9dcd-5d69295b39d1",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 852,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:13.677Z",
+   "line": {
+    "ts": "2026-12-16T01:14:13.608Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "03e89d37-4532-4a03-9dcd-5d69295b39d1",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 854,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:16.355Z",
+   "line": {
+    "ts": "2026-12-16T01:14:16.286Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "03e89d37-4532-4a03-9dcd-5d69295b39d1",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 778,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:16.358Z",
+   "line": {
+    "ts": "2026-12-16T01:14:16.287Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "03e89d37-4532-4a03-9dcd-5d69295b39d1",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 780,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:20.573Z",
+   "line": {
+    "ts": "2026-12-16T01:14:20.504Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "af87ef18-f485-490a-aa34-d87b667001e2",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 756,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:20.575Z",
+   "line": {
+    "ts": "2026-12-16T01:14:20.505Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "af87ef18-f485-490a-aa34-d87b667001e2",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 758,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:24.545Z",
+   "line": {
+    "ts": "2026-12-16T01:14:24.475Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "af87ef18-f485-490a-aa34-d87b667001e2",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 1524,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:24.545Z",
+   "line": {
+    "ts": "2026-12-16T01:14:24.475Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "af87ef18-f485-490a-aa34-d87b667001e2",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 1524,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:27.986Z",
+   "line": {
+    "ts": "2026-12-16T01:14:27.917Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "af87ef18-f485-490a-aa34-d87b667001e2",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 1344,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:27.992Z",
+   "line": {
+    "ts": "2026-12-16T01:14:27.918Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "af87ef18-f485-490a-aa34-d87b667001e2",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 1346,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:31.197Z",
+   "line": {
+    "ts": "2026-12-16T01:14:31.127Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "af87ef18-f485-490a-aa34-d87b667001e2",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 1235,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:31.197Z",
+   "line": {
+    "ts": "2026-12-16T01:14:31.127Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "af87ef18-f485-490a-aa34-d87b667001e2",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 1236,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:36.12Z",
+   "line": {
+    "ts": "2026-12-16T01:14:36.051Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "198d367c-3440-46ee-a1fe-61e0b3b0e277",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 842,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:36.122Z",
+   "line": {
+    "ts": "2026-12-16T01:14:36.052Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "198d367c-3440-46ee-a1fe-61e0b3b0e277",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 844,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:39.457Z",
+   "line": {
+    "ts": "2026-12-16T01:14:39.387Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "198d367c-3440-46ee-a1fe-61e0b3b0e277",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 752,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:39.457Z",
+   "line": {
+    "ts": "2026-12-16T01:14:39.387Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "198d367c-3440-46ee-a1fe-61e0b3b0e277",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 752,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:43.13Z",
+   "line": {
+    "ts": "2026-12-16T01:14:43.061Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "c55eab7e-a64d-4c26-9437-26624f2e9f09",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 813,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:43.132Z",
+   "line": {
+    "ts": "2026-12-16T01:14:43.062Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "c55eab7e-a64d-4c26-9437-26624f2e9f09",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 816,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:46.645Z",
+   "line": {
+    "ts": "2026-12-16T01:14:46.575Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "c55eab7e-a64d-4c26-9437-26624f2e9f09",
+    "caller_masked": null,
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 876,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:14:46.645Z",
+   "line": {
+    "ts": "2026-12-16T01:14:46.575Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "c55eab7e-a64d-4c26-9437-26624f2e9f09",
+    "caller_masked": null,
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 877,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:17:09.75Z",
+   "line": {
+    "ts": "2026-12-16T01:17:09.465Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "c66e4fbf-d7db-4b92-b2a4-da883969a882",
+    "caller_masked": "***723",
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 826,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:17:09.752Z",
+   "line": {
+    "ts": "2026-12-16T01:17:09.466Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "c66e4fbf-d7db-4b92-b2a4-da883969a882",
+    "caller_masked": "***723",
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 828,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:18:07.013Z",
+   "line": {
+    "ts": "2026-12-16T01:18:06.916Z",
+    "level": "info",
+    "event": "mcp.tool",
+    "conversation_id": "c66e4fbf-d7db-4b92-b2a4-da883969a882",
+    "caller_masked": null,
+    "node": "get_booking",
+    "outcome": "found",
+    "latency_ms": 20,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:18:07.015Z",
+   "line": {
+    "ts": "2026-12-16T01:18:06.919Z",
+    "level": "info",
+    "event": "mcp.request",
+    "conversation_id": "c66e4fbf-d7db-4b92-b2a4-da883969a882",
+    "caller_masked": null,
+    "node": "mcp",
+    "outcome": "ok",
+    "latency_ms": 27,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:18:29.098Z",
+   "line": {
+    "ts": "2026-12-16T01:18:28.808Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "b044561d-a634-469d-a88c-d7c16ad8753b",
+    "caller_masked": "***723",
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 1427,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:18:29.099Z",
+   "line": {
+    "ts": "2026-12-16T01:18:28.809Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "b044561d-a634-469d-a88c-d7c16ad8753b",
+    "caller_masked": "***723",
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 1430,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "unknown"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:20:35.498Z",
+   "line": {
+    "ts": "2026-12-16T01:20:35.436Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "a29156e1-e3f2-4156-8bd7-f77a0471a2ba",
+    "caller_masked": "***567",
+    "node": "flag",
+    "outcome": "ok",
+    "latency_ms": 859,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:20:35.567Z",
+   "line": {
+    "ts": "2026-12-16T01:20:35.504Z",
+    "level": "info",
+    "event": "kv.read",
+    "conversation_id": "a29156e1-e3f2-4156-8bd7-f77a0471a2ba",
+    "caller_masked": "***567",
+    "node": "guest",
+    "outcome": "ok",
+    "latency_ms": 926,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:20:35.567Z",
+   "line": {
+    "ts": "2026-12-16T01:20:35.504Z",
+    "level": "info",
+    "event": "webhook.dynamic_vars",
+    "conversation_id": "a29156e1-e3f2-4156-8bd7-f77a0471a2ba",
+    "caller_masked": "***567",
+    "node": "dynamic_vars",
+    "outcome": "ok",
+    "latency_ms": 930,
+    "error": null,
+    "booking_enabled": "true",
+    "guest_status": "booked"
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:21:29.507Z",
+   "line": {
+    "ts": "2026-12-16T01:21:29.407Z",
+    "level": "info",
+    "event": "mcp.tool",
+    "conversation_id": "a29156e1-e3f2-4156-8bd7-f77a0471a2ba",
+    "caller_masked": null,
+    "node": "get_booking",
+    "outcome": "found",
+    "latency_ms": 20,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:21:29.508Z",
+   "line": {
+    "ts": "2026-12-16T01:21:29.408Z",
+    "level": "info",
+    "event": "mcp.request",
+    "conversation_id": "a29156e1-e3f2-4156-8bd7-f77a0471a2ba",
+    "caller_masked": null,
+    "node": "mcp",
+    "outcome": "ok",
+    "latency_ms": 26,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  }
+ ]
+}

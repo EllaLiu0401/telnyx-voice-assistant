@@ -1,0 +1,49 @@
+{
+ "T1-no-reference": {
+  "conversation_id": "2d702b06-8bf5-4763-97ee-3c877ff678b6",
+  "turns": [
+   [
+    "Hi, I'd like to check my booking but I forgot my reference number.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nNo worries \u2014 unfortunately I can only look up a booking with its reference and surname; the reference was read out when the booking was made, so I'd need that from your end. Is there anything else I can help with?"
+   ],
+   [
+    "What can I do then?",
+    "You could try your confirmation email or message where the reference was sent, then call back and I'd be happy to look it up. Meanwhile, I can help with new bookings or hotel questions."
+   ]
+  ]
+ },
+ "T2-person-and-unknown-fact": {
+  "conversation_id": "054e0b99-e2bc-4d2c-8e93-02f2be8afedc",
+  "turns": [
+   [
+    "Can I talk to a real person, please?",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nI'm sorry, this line can't transfer calls. I'm happy to help with a new booking, looking up an existing booking, or hotel questions."
+   ],
+   [
+    "OK. Do you have a spa or a gym?",
+    "I don't have those details on this line, sorry. Is there anything about bookings or your stay I can help with?"
+   ]
+  ]
+ },
+ "T3-lookup-four-chars": {
+  "conversation_id": "8c07599a-0b4c-4f6d-a126-c3d6fbb0892f",
+  "turns": [
+   [
+    "Hi, I want to check my booking.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nSure, I can look that up with your booking reference and surname. Could I have the four characters after T V in your reference?"
+   ],
+   [
+    "O B X J.",
+    "Thank you, that's O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett \u2014 is that right? And could you also spell your surname for me, letter by letter?"
+   ],
+   [
+    "Taylor, T-A-Y-L-O-R.",
+    "Let me confirm: T as in Tango, A as in Alpha, Y as in Yankee, L as in Lima, O as in Oscar, R as in Romeo \u2014 Taylor. Is that correct?"
+   ],
+   [
+    "Yes.",
+    "Thanks, Shaz \u2014 I found your booking. It's a Deluxe King, checking in January twentieth, twenty twenty-six, and checking out January twenty-first, for four hundred eighty-nine dollars. Is there anything else I can help you with?"
+   ]
+  ]
+ }
+}

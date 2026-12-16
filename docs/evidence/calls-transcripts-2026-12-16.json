@@ -1,0 +1,749 @@
+[
+ {
+  "conversation_id": "89a58e06",
+  "channel": "phone",
+  "messages": [
+   {
+    "sent_at": "2026-12-15T23:59:28.437000Z",
+    "role": "assistant",
+    "text": "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?"
+   },
+   {
+    "sent_at": "2026-12-15T23:59:37.455000Z",
+    "role": "user",
+    "text": "Hi, Emma. Do you have a stand up claim on the sixth of January for one night?"
+   },
+   {
+    "sent_at": "2026-12-15T23:59:42.451441Z",
+    "role": "assistant",
+    "text": "",
+    "tool_calls": [
+     {
+      "name": "check_availability",
+      "arguments": "{\"check_in\":\"2027-01-06\",\"check_out\":\"2027-01-07\",\"room_type\":\"STANDARD_QUEEN\"}"
+     }
+    ]
+   },
+   {
+    "sent_at": "2026-12-15T23:59:42.480000Z",
+    "role": "assistant",
+    "text": "Just to confirm, you'd like a standard queen for one night, checking in January sixth? Let me check."
+   },
+   {
+    "sent_at": "2026-12-15T23:59:43.674485Z",
+    "role": "tool",
+    "text": "Standard Queen: 1 room available at 189 dollars per night, 189 dollars in total."
+   },
+   {
+    "sent_at": "2026-12-15T23:59:43.910000Z",
+    "role": "assistant",
+    "text": "Yes, we have a standard queen available for January sixth, at 189 dollars for one night. Would you like to book it?"
+   },
+   {
+    "sent_at": "2026-12-15T23:59:56.186000Z",
+    "role": "user",
+    "text": "Yes. Doctor Schwartz is fine. I would take it."
+   },
+   {
+    "sent_at": "2026-12-15T23:59:59.902000Z",
+    "role": "assistant",
+    "text": "Great choice! Could you please spell the last name Schwartz for me, letter by letter?"
+   },
+   {
+    "sent_at": "2026-12-16T00:00:06.170000Z",
+    "role": "user",
+    "text": "Uh, Tyler, t a y l o r."
+   },
+   {
+    "sent_at": "2026-12-16T00:00:08.956000Z",
+    "role": "assistant",
+    "text": "Just to make sure I have this right — is the guest's last name Taylor, spelled T-A-Y-L-O-R?"
+   },
+   {
+    "sent_at": "2026-12-16T00:00:16.744000Z",
+    "role": "user",
+    "text": "Yes."
+   },
+   {
+    "sent_at": "2026-12-16T00:00:21.324000Z",
+    "role": "assistant",
+    "text": "Let me read everything back: a standard queen, check-in January sixth, check-out January seventh, one night at 189 dollars total, for the guest Taylor, spelled T-A-Y-L-O-R. Is that all correct?"
+   },
+   {
+    "sent_at": "2026-12-16T00:00:36.840000Z",
+    "role": "user",
+    "text": "Yep."
+   },
+   {
+    "sent_at": "2026-12-16T00:00:37.397978Z",
+    "role": "assistant",
+    "text": "",
+    "tool_calls": [
+     {
+      "name": "book_room",
+      "arguments": "{\"check_in\":\"2027-01-06\",\"check_out\":\"2027-01-07\",\"guest_last_name\":\"Taylor\",\"room_type\":\"STANDARD_QUEEN\",\"spelled_last_name\":\"T-A-Y-L-O-R\"}"
+     }
+    ]
+   },
+   {
+    "sent_at": "2026-12-16T00:00:41.512586Z",
+    "role": "tool",
+    "text": "Booked: Standard Queen, 2027-01-06 to 2027-01-07. Your booking reference is TV-OBXJ."
+   },
+   {
+    "sent_at": "2026-12-16T00:00:41.747000Z",
+    "role": "assistant",
+    "text": "You're all booked! Your reference is T-V-O-B-X-J. Is there anything else I can help with?"
+   },
+   {
+    "sent_at": "2026-12-16T00:00:49.220000Z",
+    "role": "user",
+    "text": "No. Thank you, Emma. Bye."
+   },
+   {
+    "sent_at": "2026-12-16T00:00:50.773000Z",
+    "role": "assistant",
+    "text": "You're welcome! Have a lovely day, goodbye!"
+   }
+  ]
+ },
+ {
+  "conversation_id": "4473f42b",
+  "channel": "phone",
+  "messages": [
+   {
+    "sent_at": "2026-12-16T00:02:19.915000Z",
+    "role": "assistant",
+    "text": "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?"
+   },
+   {
+    "sent_at": "2026-12-16T00:02:28.695000Z",
+    "role": "user",
+    "text": "Hi, Anna. I'm calling again."
+   },
+   {
+    "sent_at": "2026-12-16T00:02:30.869000Z",
+    "role": "assistant",
+    "text": "Thanks for calling back! What can I help you with today — a new booking, an existing one, or a question about the hotel?"
+   }
+  ]
+ },
+ {
+  "conversation_id": "63b67498",
+  "channel": "phone",
+  "messages": [
+   {
+    "sent_at": "2026-12-16T00:08:50.157000Z",
+    "role": "assistant",
+    "text": "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?"
+   },
+   {
+    "sent_at": "2026-12-16T00:08:58.370000Z",
+    "role": "user",
+    "text": "Hi, Emma. I'm calling again. So... yeah. It's me."
+   },
+   {
+    "sent_at": "2026-12-16T00:09:03.066000Z",
+    "role": "assistant",
+    "text": "Hi there! I'm Anna — how can I help you today? Are you looking to book a room, check an existing booking, or ask about the hotel?"
+   },
+   {
+    "sent_at": "2026-12-16T00:09:12.148000Z",
+    "role": "user",
+    "text": "No. I'm just calling again."
+   },
+   {
+    "sent_at": "2026-12-16T00:09:14.067000Z",
+    "role": "assistant",
+    "text": "No worries at all! Is there anything I can help you with today — a booking, availability, or a question about the hotel?"
+   },
+   {
+    "sent_at": "2026-12-16T00:09:25.354000Z",
+    "role": "user",
+    "text": "Yes, please. It's t v dash o b x j. Last name, Taylor, t a y l o r."
+   },
+   {
+    "sent_at": "2026-12-16T00:09:32.674000Z",
+    "role": "assistant",
+    "text": "Just to confirm: the reference is T-V-O-B-X-J, and the surname is Taylor, spelled T-A-Y-L-O-R. Is that correct?"
+   },
+   {
+    "sent_at": "2026-12-16T00:09:43.722000Z",
+    "role": "user",
+    "text": "Yes."
+   },
+   {
+    "sent_at": "2026-12-16T00:09:43.960039Z",
+    "role": "assistant",
+    "text": "",
+    "tool_calls": [
+     {
+      "name": "get_booking",
+      "arguments": "{\"booking_ref\":\"TV-OBXJ\",\"guest_last_name\":\"Taylor\"}"
+     }
+    ]
+   },
+   {
+    "sent_at": "2026-12-16T00:09:45.918895Z",
+    "role": "tool",
+    "text": "Your booking TV-OBXJ is a Standard Queen, checking in 2027-01-06 and checking out 2027-01-07."
+   },
+   {
+    "sent_at": "2026-12-16T00:09:46.177000Z",
+    "role": "assistant",
+    "text": "I found your booking: a Standard Queen, checking in January sixth, 2027,"
+   }
+  ]
+ },
+ {
+  "conversation_id": "aa8b9321",
+  "channel": "phone",
+  "messages": [
+   {
+    "sent_at": "2026-12-16T00:22:50.735000Z",
+    "role": "assistant",
+    "text": "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?"
+   },
+   {
+    "sent_at": "2026-12-16T00:22:59.268000Z",
+    "role": "user",
+    "text": "Hi. I'm calling again."
+   },
+   {
+    "sent_at": "2026-12-16T00:23:00.466000Z",
+    "role": "assistant",
+    "text": "Thanks for calling back! I can also look up your upcoming booking if you'd like. What can I do for you?"
+   },
+   {
+    "sent_at": "2026-12-16T00:23:06.705000Z",
+    "role": "user",
+    "text": "Uh, yes, please. It's t v dash o b x j. Last name, Tyler, t a y l o r."
+   },
+   {
+    "sent_at": "2026-12-16T00:23:12.912000Z",
+    "role": "assistant",
+    "text": "Let me read that back: reference T-V-O-B-X-J, surname Tyler, spelled T-A-Y-L-O-R. Is that correct?"
+   },
+   {
+    "sent_at": "2026-12-16T00:23:23.456000Z",
+    "role": "user",
+    "text": "Yes."
+   },
+   {
+    "sent_at": "2026-12-16T00:23:23.810117Z",
+    "role": "assistant",
+    "text": "",
+    "tool_calls": [
+     {
+      "name": "get_booking",
+      "arguments": "{\"booking_ref\":\"TV-OBXJ\",\"guest_last_name\":\"Tyler\"}"
+     }
+    ]
+   },
+   {
+    "sent_at": "2026-12-16T00:23:25.740597Z",
+    "role": "tool",
+    "text": "I couldn't find a booking with that reference and surname."
+   },
+   {
+    "sent_at": "2026-12-16T00:23:25.957000Z",
+    "role": "assistant",
+    "text": "I couldn't find a booking with that reference and surname. Could you confirm the surname spelling once more?"
+   },
+   {
+    "sent_at": "2026-12-16T00:23:33.045000Z",
+    "role": "user",
+    "text": "T a y l o r."
+   },
+   {
+    "sent_at": "2026-12-16T00:23:34.998000Z",
+    "role": "assistant",
+    "text": "That's the same spelling, T-A-Y-L-O-R, and it still isn't matching. Could the booking be under a different last name?"
+   },
+   {
+    "sent_at": "2026-12-16T00:23:44.322000Z",
+    "role": "user",
+    "text": "No. So the booking is t b dash o b x j."
+   },
+   {
+    "sent_at": "2026-12-16T00:23:49.467000Z",
+    "role": "assistant",
+    "text": "Let me read that back: reference T-B-O-B-X-J, surname Tyler, spelled T-A-Y-L-O-R. Is that correct?"
+   },
+   {
+    "sent_at": "2026-12-16T00:24:09.623736Z",
+    "role": "system",
+    "text": "[long silence]"
+   },
+   {
+    "sent_at": "2026-12-16T00:24:09.819000Z",
+    "role": "assistant",
+    "text": "Are you still there?"
+   },
+   {
+    "sent_at": "2026-12-16T00:24:11.728000Z",
+    "role": "user",
+    "text": "Yes."
+   },
+   {
+    "sent_at": "2026-12-16T00:24:12.273172Z",
+    "role": "assistant",
+    "text": "",
+    "tool_calls": [
+     {
+      "name": "get_booking",
+      "arguments": "{\"booking_ref\":\"TB-OBXJ\",\"guest_last_name\":\"Tyler\"}"
+     }
+    ]
+   },
+   {
+    "sent_at": "2026-12-16T00:24:13.927246Z",
+    "role": "tool",
+    "text": "I couldn't find a booking with that reference and surname."
+   },
+   {
+    "sent_at": "2026-12-16T00:24:14.141000Z",
+    "role": "assistant",
+    "text": "I'm sorry, I still can't find a booking under that reference and surname. Would you like to"
+   }
+  ]
+ },
+ {
+  "conversation_id": "228907fc",
+  "channel": "phone",
+  "messages": [
+   {
+    "sent_at": "2026-12-16T00:34:51.167000Z",
+    "role": "assistant",
+    "text": "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?"
+   },
+   {
+    "sent_at": "2026-12-16T00:34:59.239000Z",
+    "role": "user",
+    "text": "Hi. I know I'm just calling back."
+   },
+   {
+    "sent_at": "2026-12-16T00:35:01.534000Z",
+    "role": "assistant",
+    "text": "I can also look up your upcoming booking if you'd like. What can I do for you?"
+   },
+   {
+    "sent_at": "2026-12-16T00:35:07.020000Z",
+    "role": "user",
+    "text": "Yes, please. The reference is t b dash o b x j."
+   },
+   {
+    "sent_at": "2026-12-16T00:35:12.774000Z",
+    "role": "assistant",
+    "text": "Sure, I can look that up. Could I have the guest's last name, and how you spell it letter by letter?"
+   },
+   {
+    "sent_at": "2026-12-16T00:35:19.656000Z",
+    "role": "user",
+    "text": "Tyler, t a y l o r."
+   },
+   {
+    "sent_at": "2026-12-16T00:35:21.524000Z",
+    "role": "assistant",
+    "text": "Let me confirm: the reference is T-B-O-X-J, and the surname is Tyler, spelled T-A-Y-L-O-R. Is that correct?"
+   },
+   {
+    "sent_at": "2026-12-16T00:35:32.785000Z",
+    "role": "user",
+    "text": "Uh, reference number is o p x j."
+   },
+   {
+    "sent_at": "2026-12-16T00:35:36.732000Z",
+    "role": "assistant",
+    "text": "Got it — the reference is O-P-X-J, and the surname is Tyler, spelled T-A-Y-L-O-R."
+   },
+   {
+    "sent_at": "2026-12-16T00:35:42.413000Z",
+    "role": "user",
+    "text": "No. o p... sorry. b for boy, o b s g."
+   },
+   {
+    "sent_at": "2026-12-16T00:35:47.227000Z",
+    "role": "assistant",
+    "text": "Just to be sure: the reference is B-O-S-G, and the surname is Tyler, spelled T-A-Y-L-O-R. Is that right?"
+   },
+   {
+    "sent_at": "2026-12-16T00:35:58.160000Z",
+    "role": "user",
+    "text": "Reference number."
+   },
+   {
+    "sent_at": "2026-12-16T00:35:59.807000Z",
+    "role": "assistant",
+    "text": "Sorry, I didn't quite catch"
+   },
+   {
+    "sent_at": "2026-12-16T00:36:00.446000Z",
+    "role": "user",
+    "text": "is t"
+   },
+   {
+    "sent_at": "2026-12-16T00:36:03.749000Z",
+    "role": "assistant",
+    "text": "Sorry, I'm having"
+   },
+   {
+    "sent_at": "2026-12-16T00:36:04.370000Z",
+    "role": "user",
+    "text": "Hi."
+   },
+   {
+    "sent_at": "2026-12-16T00:36:05.100000Z",
+    "role": "assistant",
+    "text": "Hi again — I'm still here. Could you give me the booking reference once more, letter by letter?"
+   },
+   {
+    "sent_at": "2026-12-16T00:36:12.079000Z",
+    "role": "user",
+    "text": "Reference is t v dash o p x j."
+   },
+   {
+    "sent_at": "2026-12-16T00:36:16.400000Z",
+    "role": "assistant",
+    "text": "Thank you. So the reference is T-V-O-P-X-J, and the surname is"
+   }
+  ]
+ },
+ {
+  "conversation_id": "132f488c",
+  "channel": "phone",
+  "messages": [
+   {
+    "sent_at": "2026-12-16T00:38:25.218000Z",
+    "role": "user",
+    "text": "Hi. And I'm just calling back."
+   },
+   {
+    "sent_at": "2026-12-16T00:38:27.792000Z",
+    "role": "assistant",
+    "text": "No worries — welcome back! I can also look up your upcoming booking if you'd like. What can I do for you?"
+   },
+   {
+    "sent_at": "2026-12-16T00:38:35.178000Z",
+    "role": "user",
+    "text": "Yes, please. The reference is t v dash o p x j."
+   },
+   {
+    "sent_at": "2026-12-16T00:38:41.639000Z",
+    "role": "assistant",
+    "text": "Sure — could I have the last name on the booking, and its spelling letter by letter?"
+   },
+   {
+    "sent_at": "2026-12-16T00:38:47.323000Z",
+    "role": "user",
+    "text": "Tyler, t a y l o r."
+   },
+   {
+    "sent_at": "2026-12-16T00:38:50.236000Z",
+    "role": "assistant",
+    "text": "Let me read that back: the reference T-V-O-P-J, and the surname T-A-Y-L-O-R. Is that correct?"
+   },
+   {
+    "sent_at": "2026-12-16T00:39:00.915000Z",
+    "role": "user",
+    "text": "Reference number is o p x j, four letters."
+   },
+   {
+    "sent_at": "2026-12-16T00:39:06.903000Z",
+    "role": "assistant",
+    "text": "My apologies — let me read that back: the reference T-V-O-P-X-J, and the surname T-A-Y-L-O-R. Is that correct?"
+   },
+   {
+    "sent_at": "2026-12-16T00:39:18.415000Z",
+    "role": "user",
+    "text": "O b x j, b for boy."
+   },
+   {
+    "sent_at": "2026-12-16T00:39:20.410000Z",
+    "role": "assistant",
+    "text": "Thank you — so the reference is T-V-O-B-X-J, and the surname T-A-Y-L-O-R. Is that correct?"
+   },
+   {
+    "sent_at": "2026-12-16T00:39:29.713000Z",
+    "role": "user",
+    "text": "Yes."
+   },
+   {
+    "sent_at": "2026-12-16T00:39:29.978799Z",
+    "role": "assistant",
+    "text": "",
+    "tool_calls": [
+     {
+      "name": "get_booking",
+      "arguments": "{\"booking_ref\":\"TV-OBXJ\",\"guest_last_name\":\"Tyler\",\"spelled_last_name\":\"T-A-Y-L-O-R\"}"
+     }
+    ]
+   },
+   {
+    "sent_at": "2026-12-16T00:39:31.900689Z",
+    "role": "tool",
+    "text": "Your booking TV-OBXJ is a Standard Queen, checking in 2027-01-06 and checking out 2027-01-07."
+   },
+   {
+    "sent_at": "2026-12-16T00:39:32.142000Z",
+    "role": "assistant",
+    "text": "Found it! Your booking T-V-O-B-X-J is a Standard Queen, checking in January sixth and checking out January seventh. Is there anything else I can help with?"
+   },
+   {
+    "sent_at": "2026-12-16T00:39:43.718000Z",
+    "role": "user",
+    "text": "Nope. Anna. I just don't want to ask what if I forget my reference number."
+   },
+   {
+    "sent_at": "2026-12-16T00:39:48.936000Z",
+    "role": "assistant",
+    "text": "No problem at all — if you forget your reference, just call back with the last name on the booking and we can look it up that way. Anything else I can help with?"
+   },
+   {
+    "sent_at": "2026-12-16T00:39:57.731000Z",
+    "role": "user",
+    "text": "So my last name is, uh, Taylor, t a y l o r."
+   },
+   {
+    "sent_at": "2026-12-16T00:40:02.848000Z",
+    "role": "assistant",
+    "text": "That's right — T-A-Y-L-O-R, Taylor. Anything else I can help with?"
+   },
+   {
+    "sent_at": "2026-12-16T00:40:09.640000Z",
+    "role": "user",
+    "text": "No. Thank you."
+   },
+   {
+    "sent_at": "2026-12-16T00:40:10.500000Z",
+    "role": "assistant",
+    "text": "You're very welcome!"
+   }
+  ]
+ },
+ {
+  "conversation_id": "a29156e1",
+  "channel": "phone",
+  "messages": [
+   {
+    "sent_at": "2026-12-16T01:20:36.801000Z",
+    "role": "assistant",
+    "text": "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?"
+   },
+   {
+    "sent_at": "2026-12-16T01:20:44.877000Z",
+    "role": "user",
+    "text": "Hi, Anna. I'm calling again."
+   },
+   {
+    "sent_at": "2026-12-16T01:20:49.533000Z",
+    "role": "assistant",
+    "text": "I can also look up your upcoming booking if you'd like. What can I help you with today?"
+   },
+   {
+    "sent_at": "2026-12-16T01:20:54.862000Z",
+    "role": "user",
+    "text": "Uh, yes, please."
+   },
+   {
+    "sent_at": "2026-12-16T01:20:56.306000Z",
+    "role": "assistant",
+    "text": "Sure — could you give me the four characters after \"TV\" in your booking reference, and your last name?"
+   },
+   {
+    "sent_at": "2026-12-16T01:21:03.489000Z",
+    "role": "user",
+    "text": "Uh, OBXJ."
+   },
+   {
+    "sent_at": "2026-12-16T01:21:05.250000Z",
+    "role": "assistant",
+    "text": "Thanks. Could you also spell your last name for me, letter by letter?"
+   },
+   {
+    "sent_at": "2026-12-16T01:21:10.788000Z",
+    "role": "user",
+    "text": "Tyler, t a y l o r."
+   },
+   {
+    "sent_at": "2026-12-16T01:21:15.487000Z",
+    "role": "assistant",
+    "text": "Let me read that back: O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett, and the surname T-A-Y-L-O-R, Taylor. Is that correct?"
+   },
+   {
+    "sent_at": "2026-12-16T01:21:29.121000Z",
+    "role": "user",
+    "text": "Yep."
+   },
+   {
+    "sent_at": "2026-12-16T01:21:29.482605Z",
+    "role": "assistant",
+    "text": "",
+    "tool_calls": [
+     {
+      "name": "get_booking",
+      "arguments": "{\"booking_ref\":\"TV-OBXJ\",\"guest_last_name\":\"Taylor\",\"spelled_last_name\":\"T-A-Y-L-O-R\"}"
+     }
+    ]
+   },
+   {
+    "sent_at": "2026-12-16T01:21:29.521591Z",
+    "role": "tool",
+    "text": "Your booking TV-OBXJ is a Standard Queen, checking in 2027-01-06 and checking out 2027-01-07."
+   },
+   {
+    "sent_at": "2026-12-16T01:21:29.948000Z",
+    "role": "assistant",
+    "text": "I found it: booking TV-OBXJ, a Standard Queen,"
+   },
+   {
+    "sent_at": "2026-12-16T01:21:34.941000Z",
+    "role": "user",
+    "text": "Thank you."
+   },
+   {
+    "sent_at": "2026-12-16T01:21:38.326000Z",
+    "role": "assistant",
+    "text": "checking in January sixth and checking out January seventh. Is there anything else I can help you with?"
+   },
+   {
+    "sent_at": "2026-12-16T01:21:44.824000Z",
+    "role": "user",
+    "text": "Nope. That's all all good. Thank you."
+   },
+   {
+    "sent_at": "2026-12-16T01:21:46.405000Z",
+    "role": "assistant",
+    "text": "You're welcome, Taylor. Have a lovely day, and we look forward to seeing you in January. Goodbye!"
+   }
+  ]
+ },
+ {
+  "conversation_id": "c66e4fbf",
+  "channel": "web",
+  "messages": [
+   {
+    "sent_at": "2026-12-16T01:17:11.066000Z",
+    "role": "assistant",
+    "text": "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?"
+   },
+   {
+    "sent_at": "2026-12-16T01:17:19.596000Z",
+    "role": "user",
+    "text": "Hi, Anna. What time is check-in"
+   },
+   {
+    "sent_at": "2026-12-16T01:17:24.159000Z",
+    "role": "assistant",
+    "text": "Check-in is from 3 pm, and check-out is by 11 am. Anything else I can help with?"
+   },
+   {
+    "sent_at": "2026-12-16T01:17:30.247000Z",
+    "role": "user",
+    "text": "I like to check, uh, my booking."
+   },
+   {
+    "sent_at": "2026-12-16T01:17:35.781000Z",
+    "role": "assistant",
+    "text": "I can look that up for you. Could I have the four characters after \"TV\" in your booking reference, and your last name spelled out letter by letter?"
+   },
+   {
+    "sent_at": "2026-12-16T01:17:44.659000Z",
+    "role": "user",
+    "text": "OBXJ"
+   },
+   {
+    "sent_at": "2026-12-16T01:17:46.954000Z",
+    "role": "assistant",
+    "text": "Thank you. So that's O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett. And could you spell your last name for me, letter by letter?"
+   },
+   {
+    "sent_at": "2026-12-16T01:17:57.982000Z",
+    "role": "user",
+    "text": "Tyler, t a y l o r."
+   },
+   {
+    "sent_at": "2026-12-16T01:18:01.025000Z",
+    "role": "assistant",
+    "text": "Let me confirm: T-A-Y-L-O-R. Is that correct?"
+   },
+   {
+    "sent_at": "2026-12-16T01:18:06.555000Z",
+    "role": "user",
+    "text": "Yes."
+   },
+   {
+    "sent_at": "2026-12-16T01:18:06.967928Z",
+    "role": "assistant",
+    "text": "",
+    "tool_calls": [
+     {
+      "name": "get_booking",
+      "arguments": "{\"booking_ref\":\"TV-OBXJ\",\"guest_last_name\":\"Tyler\",\"spelled_last_name\":\"T-A-Y-L-O-R\"}"
+     }
+    ]
+   },
+   {
+    "sent_at": "2026-12-16T01:18:07.028606Z",
+    "role": "tool",
+    "text": "Your booking TV-OBXJ is a Standard Queen, checking in 2027-01-06 and checking out 2027-01-07."
+   },
+   {
+    "sent_at": "2026-12-16T01:18:07.279000Z",
+    "role": "assistant",
+    "text": "I found your booking, reference T V, then O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett. It's a Standard Queen, checking in January sixth,"
+   }
+  ]
+ },
+ {
+  "conversation_id": "b044561d",
+  "channel": "web",
+  "messages": [
+   {
+    "sent_at": "2026-12-16T01:18:30.575000Z",
+    "role": "assistant",
+    "text": "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?"
+   },
+   {
+    "sent_at": "2026-12-16T01:18:38.370000Z",
+    "role": "user",
+    "text": "Hi, Anna. It's our tenth anniversary, and we love a habe... haber... hyperview."
+   },
+   {
+    "sent_at": "2026-12-16T01:18:45.062000Z",
+    "role": "assistant",
+    "text": "Happy tenth anniversary! It sounds like you might mean our Harbour Suite — is that the one you'd like?"
+   },
+   {
+    "sent_at": "2026-12-16T01:18:51.224000Z",
+    "role": "user",
+    "text": "Yeah. Can I talk to a person?"
+   },
+   {
+    "sent_at": "2026-12-16T01:18:52.774000Z",
+    "role": "assistant",
+    "text": "I'm sorry, this line can't transfer calls, but I can help with bookings, a booking lookup, or hotel questions. Would you like to check availability for the Harbour Suite?"
+   },
+   {
+    "sent_at": "2026-12-16T01:19:03.236000Z",
+    "role": "user",
+    "text": "What if I forget my reference?"
+   },
+   {
+    "sent_at": "2026-12-16T01:19:05.991000Z",
+    "role": "assistant",
+    "text": "The reference is only read out when you book, and I'd need it plus your surname to look up a booking. Without it I can't retrieve the booking on this line — is there anything else I can help with?"
+   },
+   {
+    "sent_at": "2026-12-16T01:19:15.826000Z",
+    "role": "user",
+    "text": "That's all back. Thank you."
+   },
+   {
+    "sent_at": "2026-12-16T01:19:16.704000Z",
+    "role": "assistant",
+    "text": "Thank you for calling,"
+   }
+  ]
+ }
+]

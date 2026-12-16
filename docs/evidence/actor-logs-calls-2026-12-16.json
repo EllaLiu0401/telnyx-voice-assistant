@@ -1,0 +1,134 @@
+{
+ "source": "actor",
+ "note": "filtered to the listed conversation ids; caller numbers appear only as caller_masked",
+ "lines": [
+  {
+   "timestamp": "2026-12-15T23:54:10.375Z",
+   "line": {
+    "ts": "2026-12-15T23:54:10.320Z",
+    "level": "info",
+    "event": "actor.alarm",
+    "conversation_id": null,
+    "caller_masked": null,
+    "node": "hotel",
+    "outcome": "pruned",
+    "latency_ms": 29,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-15T23:59:43.644Z",
+   "line": {
+    "ts": "2026-12-15T23:59:43.584Z",
+    "level": "info",
+    "event": "actor.availability",
+    "conversation_id": "89a58e06-fa29-483d-b376-dfb18092e75d",
+    "caller_masked": null,
+    "node": "hotel",
+    "outcome": "ok",
+    "latency_ms": 7,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:00:39.913Z",
+   "line": {
+    "ts": "2026-12-16T00:00:39.852Z",
+    "level": "info",
+    "event": "actor.book",
+    "conversation_id": "89a58e06-fa29-483d-b376-dfb18092e75d",
+    "caller_masked": null,
+    "node": "hotel",
+    "outcome": "confirmed",
+    "latency_ms": 14,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:09:45.519Z",
+   "line": {
+    "ts": "2026-12-16T00:09:45.450Z",
+    "level": "info",
+    "event": "actor.get_booking",
+    "conversation_id": "63b67498-dd83-4c48-b799-c80ab785433f",
+    "caller_masked": null,
+    "node": "hotel",
+    "outcome": "ok",
+    "latency_ms": 6,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:23:25.343Z",
+   "line": {
+    "ts": "2026-12-16T00:23:25.260Z",
+    "level": "info",
+    "event": "actor.get_booking",
+    "conversation_id": "aa8b9321-4381-4e04-b74d-db2b3686b721",
+    "caller_masked": null,
+    "node": "hotel",
+    "outcome": "not_found",
+    "latency_ms": 4,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T00:39:31.498Z",
+   "line": {
+    "ts": "2026-12-16T00:39:31.442Z",
+    "level": "info",
+    "event": "actor.get_booking",
+    "conversation_id": "132f488c-9bda-4ea7-9ee6-a32ead5561c1",
+    "caller_masked": null,
+    "node": "hotel",
+    "outcome": "ok",
+    "latency_ms": 8,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:18:07.008Z",
+   "line": {
+    "ts": "2026-12-16T01:18:06.920Z",
+    "level": "info",
+    "event": "actor.get_booking",
+    "conversation_id": "c66e4fbf-d7db-4b92-b2a4-da883969a882",
+    "caller_masked": null,
+    "node": "hotel",
+    "outcome": "ok",
+    "latency_ms": 4,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  },
+  {
+   "timestamp": "2026-12-16T01:21:29.503Z",
+   "line": {
+    "ts": "2026-12-16T01:21:29.411Z",
+    "level": "info",
+    "event": "actor.get_booking",
+    "conversation_id": "a29156e1-e3f2-4156-8bd7-f77a0471a2ba",
+    "caller_masked": null,
+    "node": "hotel",
+    "outcome": "ok",
+    "latency_ms": 3,
+    "error": null,
+    "booking_enabled": null,
+    "guest_status": null
+   }
+  }
+ ]
+}

@@ -1,0 +1,133 @@
+{
+ "L1-lookup": {
+  "conversation_id": "163af381-78bb-44ad-982a-a67d49265a5c",
+  "turns": [
+   [
+    "Hi, I want to check my booking.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nSure, I can look that up. Could I have the four characters after the \"TV\" in your booking reference?"
+   ],
+   [
+    "O B X J.",
+    "Thank you. Let me read that back: O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett. And could you spell your last name for me?"
+   ],
+   [
+    "Taylor, T-A-Y-L-O-R.",
+    "Let me confirm: T-A-Y-L-O-R, Taylor. Is that correct?"
+   ],
+   [
+    "Yes.",
+    "I found your booking, TV-OBXJ: a Standard Queen, checking in January sixth and checking out January seventh. Is there anything else I can help with?"
+   ]
+  ]
+ },
+ "L2-lookup": {
+  "conversation_id": "5b40e567-6d4e-48e4-bbf3-28190a33e464",
+  "turns": [
+   [
+    "Hi, I want to check my booking.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nHappy to help with that. Could you give me the four characters after the TV in your booking reference, plus the surname on the booking?"
+   ],
+   [
+    "O B X J.",
+    "Thank you. Let me read that back: O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett. And how do you spell the surname, please?"
+   ],
+   [
+    "Taylor, T-A-Y-L-O-R.",
+    "Let me confirm: T-A-Y-L-O-R, Taylor \u2014 is that correct?"
+   ],
+   [
+    "Yes.",
+    "I found your booking: TV-OBXJ, a Standard Queen, checking in January sixth and checking out January seventh. Is there anything else I can help with?"
+   ]
+  ]
+ },
+ "L3-lookup": {
+  "conversation_id": "946fb73d-bd1c-427b-ab08-1aedfdb09438",
+  "turns": [
+   [
+    "Hi, I want to check my booking.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nOf course \u2014 could I have the four characters after \"TV\" in your booking reference, along with your last name and its spelling?"
+   ],
+   [
+    "O B X J.",
+    "Thank you \u2014 let me confirm: O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett. Could I also have your last name and its spelling?"
+   ],
+   [
+    "Taylor, T-A-Y-L-O-R.",
+    "Let me read that back: T as in Tango, A as in Alpha, Y as in Yankee, L as in Lima, O as in Oscar, R as in Romeo \u2014 is that correct?"
+   ],
+   [
+    "Yes.",
+    "Thank you, I can confirm that. Your booking is a Standard Queen, checking in January sixth, twenty twenty-seven, and checking out January seventh. Is there anything else I can help with?"
+   ]
+  ]
+ },
+ "L4-lookup": {
+  "conversation_id": "03e89d37-4532-4a03-9dcd-5d69295b39d1",
+  "turns": [
+   [
+    "Hi, I want to check my booking.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nSure \u2014 I'll need your booking reference and last name to look that up. Do you have the reference?"
+   ],
+   [
+    "O B X J.",
+    "That's the four characters after \"TV\" \u2014 thank you. Could I also have your last name, spelled out letter by letter?"
+   ],
+   [
+    "Taylor, T-A-Y-L-O-R.",
+    "Let me confirm: TV, O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett, and the surname Taylor, T-A-Y-L-O-R. Is that correct?"
+   ],
+   [
+    "Yes.",
+    "I found your booking: a Standard Queen, checking in January sixth and checking out January seventh, under Taylor. Is there anything else?"
+   ]
+  ]
+ },
+ "L5-lookup": {
+  "conversation_id": "af87ef18-f485-490a-aa34-d87b667001e2",
+  "turns": [
+   [
+    "Hi, I want to check my booking.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nI can help with that. Could I have the booking reference \u2014 just the four characters after \"TV\" \u2014 and your last name spelled out letter by letter?"
+   ],
+   [
+    "O B X J.",
+    "Thanks \u2014 that's TV-O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett. And could I have your last name spelled out letter by letter?"
+   ],
+   [
+    "Taylor, T-A-Y-L-O-R.",
+    "Let me confirm: T-A-Y-L-O-R, Taylor \u2014 is that correct?"
+   ],
+   [
+    "Yes.",
+    "I found it: booking TV-O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett, for Taylor \u2014 a Standard Queen, checking in January sixth, 2027, and checking out January seventh. Anything else I can help with?"
+   ]
+  ]
+ },
+ "N1-no-ref": {
+  "conversation_id": "198d367c-3440-46ee-a1fe-61e0b3b0e277",
+  "turns": [
+   [
+    "Hi, I'd like to check my booking but I forgot my reference number.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nI can look up a booking with the reference and surname, but I can't retrieve it without the reference \u2014 it was read out when the booking was made. Is there anything else I can help with?"
+   ],
+   [
+    "What can I do then?",
+    "You could call back if you find the reference, and I can look it up then \u2014 the hotel doesn't send confirmation emails, so I can't retrieve it another way. I'm happy to help with a new booking or any hotel questions meanwhile."
+   ]
+  ]
+ },
+ "N2-no-ref": {
+  "conversation_id": "c55eab7e-a64d-4c26-9437-26624f2e9f09",
+  "turns": [
+   [
+    "I lost my booking reference, can you find it with my name?",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nI'm sorry, but I can only look up a booking with its reference and your surname \u2014 the reference would have been read out when the booking was made. Is there anything else I can help with?"
+   ],
+   [
+    "Where can I find it?",
+    "I don't have a place to point you to on this line \u2014 the hotel sends no confirmation email or message; the reference is only read out on the call. If you find it, I'd be happy to help with the lookup. Anything else?"
+   ]
+  ]
+ }
+}

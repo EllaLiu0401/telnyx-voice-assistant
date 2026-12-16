@@ -1,0 +1,44 @@
+{
+ "T3c-lookup": {
+  "conversation_id": "c3ba1b6c-eea7-477f-9217-7617203813dc",
+  "turns": [
+   [
+    "Hi, I want to check my booking.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nSure, I can look that up. Could you give me the four characters after \"TV\" in your booking reference, and your last name with its spelling?"
+   ],
+   [
+    "O B X J.",
+    "Thank you. Let me make sure I have it right: O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett. Is that correct?\n\nAnd what's the last name on the booking, spelled out letter by letter?"
+   ],
+   [
+    "Taylor, T-A-Y-L-O-R.",
+    "Found it. The booking TV-OBJ \u2014 O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett \u2014 under Taylor, T-A-Y-L-O-R, is a Standard Queen checking in January sixth and checking out January seventh, two thousand twenty-seven. Is there anything else?"
+   ],
+   [
+    "Yes.",
+    "Sure \u2014 what else can I help you with?"
+   ]
+  ]
+ },
+ "T3b-lookup": {
+  "conversation_id": "d284bbb9-6cf0-4aa6-8f47-210a74ba0053",
+  "turns": [
+   [
+    "Hi, I want to check my booking.",
+    "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?\n\nSure, I can look that up. Could I have the four characters after TV in your booking reference, and your last name spelling?"
+   ],
+   [
+    "O B X J.",
+    "Thanks \u2014 that's O as in Oscar, B as in Bravo, X as in X-ray, J as in Juliett. Could I also get the spelling of your last name, letter by letter?"
+   ],
+   [
+    "Taylor, T-A-Y-L-O-R.",
+    "Let me read that back: T as in Tango, A as in Alpha, Y as in Yankee, L as in Lima, O as in Oscar, R as in Romeo \u2014 is that correct? And just to confirm, that's for the surname Taylor."
+   ],
+   [
+    "Yes.",
+    "I found it \u2014 booking TV-OBXJ for Taylor: a Standard Queen, checking in January sixth, checking out January seventh. Anything else?"
+   ]
+  ]
+ }
+}
