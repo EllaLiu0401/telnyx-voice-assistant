@@ -73,7 +73,7 @@ sequenceDiagram
     participant Assistant as Assistant (Telnyx AI Assistant)
     participant Edge as Edge (Edge Function)
     participant KV
-    participant Actor as Actor (HotelInventory)
+    participant Inventory as Actor (HotelInventory)
 
     Caller->>Assistant: dials in, asks for a room
     Assistant->>Edge: POST /webhook/dynamic-vars
@@ -81,15 +81,15 @@ sequenceDiagram
     Edge-->>Assistant: booking_enabled, guest_status, today_sydney
     Assistant->>Edge: POST /mcp check_availability
     Edge->>KV: re-read booking flag
-    Edge->>Actor: availability
+    Edge->>Inventory: availability
     Edge-->>Assistant: prices and totals
     Assistant->>Edge: POST /mcp book_room
     Edge->>KV: re-read booking flag
-    Edge->>Actor: book (one put)
+    Edge->>Inventory: book (one put)
     Edge->>KV: write guest index
     Edge-->>Assistant: booking ref
     Assistant->>Caller: reads the reference back
-    Note over Assistant,Actor: every hop logs the same conversation_id
+    Note over Assistant,Inventory: every hop logs the same conversation_id
 ```
 
 ## 5. Conversation workflow
