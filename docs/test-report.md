@@ -60,7 +60,7 @@
 
 ## 4. Voice tests (2026-12-15, M7 build)
 
-**Setup.** Build under test: Edge revision `dd52fe11` (rollback available to `07f17a93`), assistant Anna `20261215T074351512434`. Callers: one non-Optus mobile (masked to `***567`; an Optus phone could not dial the number in) as the real caller, plus the Portal web Call Agent as the second caller (web calls carry a SIP address, so no guest index is written: `skipped_no_phone`). About 14 call-minutes over 5 web calls and 6 phone calls, 20:04–20:45 Sydney. Raw evidence in `docs/evidence/` (Edge logs, Edge invocations, Actor logs, race result) — see `docs/evidence/README.md` for provenance and commands; conversations were cross-checked against Portal messages and flow transitions. Log captures are marked with UTC timestamps.
+**Setup.** Build under test: Edge revision `dd52fe11` (rollback available to `07f17a93`), assistant Anna `20261215T074351512434`. Callers: a mobile (masked to `***567`) as the real caller, plus the Portal web Call Agent as the second caller (web calls carry a SIP address, so no guest index is written: `skipped_no_phone`). About 14 call-minutes over 5 web calls and 6 phone calls, 20:04–20:45 Sydney. Raw evidence in `docs/evidence/` (Edge logs, Edge invocations, Actor logs, race result) — see `docs/evidence/README.md` for provenance and commands; conversations were cross-checked against Portal messages and flow transitions. Log captures are marked with UTC timestamps.
 
 ### Voice test table
 

@@ -10,7 +10,6 @@ Anna is the hotel's AI phone assistant. She answers questions with fixed fiction
 
 - **Phone:** +61 2 8360 7010
 - **What you hear first:** "Hi, you've reached the AI assistant at Telnyxview Hotel Sydney, and this call may be recorded. I'm Anna. How can I help?"
-- **Known issue:** some Optus mobiles in Australia cannot connect to the number yet, while other networks work. If the call does not connect, try another network — details in [docs/testing/how-to-test.md](docs/testing/how-to-test.md).
 
 A two-minute call:
 

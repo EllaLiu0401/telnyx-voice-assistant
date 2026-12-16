@@ -1,6 +1,6 @@
 # Evidence (2026-12-15 and 2026-12-16 test sessions)
 
-Raw captures backing docs/test-report.md. All data is fictional. Caller numbers are masked to the last three digits (`***723` = Portal web Call Agent, `***567` = the non-Optus test phone). The race file's caller `61491570156` is the ACMA-reserved fictional number documented in `scripts/race-book.ts`. The three 2026-12-15 log captures are complete (`meta.has_more` and `meta.partial` are `false` in each).
+Raw captures backing docs/test-report.md. All data is fictional. Caller numbers are masked to the last three digits (`***723` = Portal web Call Agent, `***567` = the test phone). The race file's caller `61491570156` is the ACMA-reserved fictional number documented in `scripts/race-book.ts`. The three 2026-12-15 log captures are complete (`meta.has_more` and `meta.partial` are `false` in each).
 
 | File | What it proves | Requirement | How it was produced | Conversation ids to look for |
 | ---- | -------------- | ----------- | ------------------- | ---------------------------- |

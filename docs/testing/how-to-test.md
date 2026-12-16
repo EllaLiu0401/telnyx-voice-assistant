@@ -9,10 +9,6 @@ One note before you dial: if you start speaking in the first second, your voice 
 - **Phone:** +61 2 8360 7010
 - The first thing you hear: Anna introduces herself as the hotel's AI assistant and says the call may be recorded.
 
-## Known issue: some Optus mobiles cannot reach the number
-
-Some Optus mobiles in Australia cannot connect to the number yet, while other networks work. We are checking with the carrier. If the call does not connect, try another network.
-
 ## Five things to say
 
 | #   | Say                                                                             | What you should hear                                                                                                                                                                                                                                                                                                                                    |
