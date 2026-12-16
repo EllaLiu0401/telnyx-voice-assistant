@@ -4,12 +4,12 @@ One line per file: the question it answers. Root AGENTS.md holds the project rul
 
 ## Who should read what
 
-| Reader          | Start here                               | Why                                                               |
-| --------------- | ---------------------------------------- | ----------------------------------------------------------------- |
-| Sales / VP      | docs/test-report.md, docs/decisions/     | What works today, what was decided and why                        |
-| Engineer        | AGENTS.md, docs/contracts.md             | Rules, exact names, routes, KV keys, tool shapes                  |
-| Telnyx reviewer | docs/decisions/, docs/platform-shapes.md | Why each platform choice was made, which shapes are verified live |
-| AI agent        | [AGENTS.md](../AGENTS.md)                | Full project rules every fresh session must follow                |
+| Reader          | Start here                                                         | Why                                                               |
+| --------------- | ------------------------------------------------------------------ | ----------------------------------------------------------------- |
+| Sales / VP      | [test-report.md](test-report.md), [decisions/](decisions/)         | What works today, what was decided and why                        |
+| Engineer        | [AGENTS.md](../AGENTS.md), [contracts.md](contracts.md)            | Rules, exact names, routes, KV keys, tool shapes                  |
+| Telnyx reviewer | [decisions/](decisions/), [platform-shapes.md](platform-shapes.md) | Why each platform choice was made, which shapes are verified live |
+| AI agent        | [AGENTS.md](../AGENTS.md)                                          | Full project rules every fresh session must follow                |
 
 ## Architecture & decisions
 
@@ -20,7 +20,10 @@ One line per file: the question it answers. Root AGENTS.md holds the project rul
 | [decisions/0003-deterministic-routing-with-variable-comparison-edges.md](decisions/0003-deterministic-routing-with-variable-comparison-edges.md) | How is routing kept deterministic, and where do safety rules live?                               |
 | [decisions/0004-assistant-configuration-as-code.md](decisions/0004-assistant-configuration-as-code.md)                                           | Why are the assistant and workflow JSON files pushed by script instead of clicked in the Portal? |
 | [decisions/0005-one-edge-function-for-webhook-and-mcp.md](decisions/0005-one-edge-function-for-webhook-and-mcp.md)                               | Why one Edge function for the webhook and the MCP server, and how is MCP protected?              |
+| [decisions/0006-surname-only-identity.md](decisions/0006-surname-only-identity.md)                                                               | How is a booking identified, and what personal data does the line keep? (ADR-0006)               |
+| [decisions/0007-ethical-persuasion.md](decisions/0007-ethical-persuasion.md)                                                                     | How does Anna respond to a hesitant caller without pressure tactics? (ADR-0007)                  |
 | [decisions/0008-nightly-audit-alarm.md](decisions/0008-nightly-audit-alarm.md)                                                                   | How long are bookings kept after checkout, and what deletes them? (ADR-0008)                     |
+| [contracts.md](contracts.md)                                                                                                                     | What are the exact routes, variables, KV keys, tools and log fields this code must match?        |
 
 ## Testing & evidence
 
@@ -28,13 +31,13 @@ One line per file: the question it answers. Root AGENTS.md holds the project rul
 | ------------------------------------------------ | ----------------------------------------------------------------------- |
 | [test-report.md](test-report.md)                 | Which conversation and security tests were run, and what did they show? |
 | [testing/how-to-test.md](testing/how-to-test.md) | How do I run the checks and reproduce a call test?                      |
-| evidence/ _(planned)_                            | Raw results of the live race-book test (see ADR-0001)                   |
+| [evidence/README.md](evidence/README.md)         | Which raw capture backs which requirement?                              |
 
 ## Issues & debugging
 
 | File                                     | Answers                                                                        |
 | ---------------------------------------- | ------------------------------------------------------------------------------ |
-| [debug-log.md](debug-log.md)             | What broke, what was the symptom, and what guardrail came out of it?           |
+| [debug-log.md](debug-log.md)             | What we found, which signal pointed to it, and which practice came out of it?  |
 | [platform-shapes.md](platform-shapes.md) | Which exact Telnyx shapes does this repo rely on, and which are verified live? |
 
 ## Process (OpenCode, tokens)
