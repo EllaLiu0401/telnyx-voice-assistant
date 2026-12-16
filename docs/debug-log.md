@@ -202,6 +202,16 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Symptom: phone lookup — the caller said "Taylor" and spelled it T-A-Y-L-O-R, but STT returned "Tyler" and get_booking {TV-OBXJ, Tyler} answered not_found; on the retry STT turned the spoken "T V" into "T B" and the ref TB-OBXJ was rejected as invalid.
 - Signal (log line / metric): call aa8b9321 — `mcp.tool get_booking not_found`, then `mcp.tool get_booking invalid` on the retry.
 - Hypothesis: get_booking trusted two STT outputs the caller had already corrected: the spoken surname (book_room has preferred the spelled letters since M8) and the ref prefix (the hotel only ever issues TV-, so any two-letter prefix in front of the four base32 characters is a misheard TV).
-- Evidence: call aa8b9321 — the caller spelled T-A-Y-L-O-R letter by letter; book_room already passes the spelling's letters through the shared normaliser, get_booking passed the raw spoken name.
+- Evidence: call aa8b9321 — the caller spelled T-A-Y-L-O-R letter by letter; book_room already passes the spelling's letters through the shared normaliser, get_booking passed the raw spoken name. Retest 132f488c: STT heard Tyler, spelled T-A-Y-L-O-R, get_booking found TV-OBXJ.
 - Fix: get_booking takes an optional spelled_last_name and passes its letters to the Actor when the spelling is valid, falling back to guest_last_name when it is missing or invalid; normalizeBookingRef re-prefixes a two-letter-prefixed six-character base32 compact, or a bare four-character one, to TV- plus the last four; the lookup node and the global get_booking rule now ask for the spelling, read the reference and the spelling back letter by letter, and pass spelled_last_name.
 - Guardrail: both repairs fix caller-supplied input only — a wrong ref and a wrong surname still answer the identical not_found text (AGENTS A5), invalid spellings never reach the Actor, and a ref still outside the canonical format logs invalid while the spoken answer stays not_found; retest on a real phone call (AGENTS D6).
+
+### 2026-12-16 — I-20: reference read-back loops and an invented no-reference lookup
+
+- Date: 2026-12-16
+- Symptom: STT garbled reference letters (B/V/P), Anna's read-back dropped letters, she cut the caller off during pauses, and when asked "what if I forget my reference" she invented a feature ("call back with the last name and we can look it up") that does not exist.
+- Signal (log line / metric): calls 228907fc and 132f488c transcripts.
+- Hypothesis: phone audio plus STT is lossy for short sounds like letter names; the model was not instructed to use NATO words for confirmation or to refuse lookups without a reference.
+- Evidence: calls 228907fc and 132f488c.
+- Fix: references always start with TV — ask only for the four characters after TV, read back with NATO words, pass "TV-" plus those four; after book_room read the reference the same way; explicit global rule that lookups require reference plus surname and tools must never invent capabilities; transcription eot_threshold 0.9 and eager_eot_threshold 0.8 (was default 0.8/0.8) so pauses mid-sentence no longer end the turn, and voice_speed 0.85; pending web retest.
+- Guardrail: Anna must not offer capabilities the tools lack.

@@ -192,3 +192,5 @@ Deploy:
 - Inventory covers the next 30 nights only.
 - No human handoff or call transfer.
 - All hotel data is fictional.
+- Spelled letters and references over phone audio are error-prone. The server repairs the TV prefix and trusts spelled surname letters; Anna confirms the four characters with NATO words. No lookup without a reference.
+- **Next step:** lookup by caller number plus spelled surname for returning callers, using the existing HMAC guest index (the record already holds `booking_ref`). Not built because caller ID can be spoofed, so it needs a privacy decision (ADR-0006) and phone-only testing.
