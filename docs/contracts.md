@@ -158,25 +158,29 @@ One line per read Actor call, mirroring `actor.book`: `node` = "hotel", `outcome
 
 ## Workflow
 
-The pushed conversation flow (assistant/assistant.json): 8 nodes — speak `greeting` (AI assistant + call may be recorded), prompt `intent`, prompt `booking_paused`, prompt `in_house`, prompt `booking`, prompt `lookup`, speak `wrap_up`, tool `hangup` (the shared hangup tool).
+The pushed conversation flow (assistant/assistant.json): 9 nodes, in array order — speak `greeting` (AI assistant + call may be recorded), prompt `intent`, prompt `booking_paused`, prompt `in_house`, prompt `returning` (booked guest: offers the lookup), prompt `booking`, prompt `lookup`, speak `wrap_up`, tool `hangup` (the shared hangup tool).
 
-| From                  | Edge / condition                                                          | To                    |
-| --------------------- | ------------------------------------------------------------------------- | --------------------- |
-| speak greeting        | expression: `guest_status == "in_house"`                                  | prompt in_house       |
-| speak greeting        | `default`                                                                 | prompt intent         |
-| prompt intent         | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
-| prompt intent         | LLM: "The caller wants to check an existing booking."                     | prompt lookup         |
-| prompt intent         | expression: `booking_enabled == "false"`                                  | prompt booking_paused |
-| prompt intent         | LLM: "The caller wants to book a new room or check room availability."    | prompt booking        |
-| prompt in_house       | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
-| prompt in_house       | LLM: "The caller wants to make a new booking."                            | prompt booking        |
-| prompt in_house       | LLM: "The caller asks about an existing booking."                         | prompt lookup         |
-| prompt booking        | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
-| prompt booking        | LLM: "The caller has a different request that is not about this booking." | prompt intent         |
-| prompt lookup         | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
-| prompt lookup         | LLM: "The caller has a different request that is not about this booking." | prompt intent         |
-| prompt booking_paused | expression: `telnyx_conversation_duration_secs >= 300`                    | speak wrap_up         |
-| prompt booking_paused | LLM: "The caller wants to check an existing booking."                     | prompt lookup         |
-| speak wrap_up         | `default`                                                                 | tool hangup           |
+| From                  | Edge / condition                                                                    | To                    |
+| --------------------- | ----------------------------------------------------------------------------------- | --------------------- |
+| speak greeting        | expression: `guest_status == "in_house"`                                            | prompt in_house       |
+| speak greeting        | expression: `guest_status == "booked"`                                              | prompt returning      |
+| speak greeting        | `default`                                                                           | prompt intent         |
+| prompt intent         | expression: `telnyx_conversation_duration_secs >= 300`                              | speak wrap_up         |
+| prompt intent         | LLM: "The caller wants to check an existing booking."                               | prompt lookup         |
+| prompt intent         | expression: `booking_enabled == "false"`                                            | prompt booking_paused |
+| prompt intent         | LLM: "The caller wants to book a new room or check room availability."              | prompt booking        |
+| prompt in_house       | expression: `telnyx_conversation_duration_secs >= 300`                              | speak wrap_up         |
+| prompt in_house       | LLM: "The caller wants to make a new booking."                                      | prompt booking        |
+| prompt in_house       | LLM: "The caller asks about an existing booking."                                   | prompt lookup         |
+| prompt returning      | expression: `telnyx_conversation_duration_secs >= 300`                              | speak wrap_up         |
+| prompt returning      | LLM: "The caller wants to check an existing booking."                               | prompt lookup         |
+| prompt returning      | LLM: "The caller has any other request, such as a new booking or a hotel question." | prompt intent         |
+| prompt booking        | expression: `telnyx_conversation_duration_secs >= 300`                              | speak wrap_up         |
+| prompt booking        | LLM: "The caller has a different request that is not about this booking."           | prompt intent         |
+| prompt lookup         | expression: `telnyx_conversation_duration_secs >= 300`                              | speak wrap_up         |
+| prompt lookup         | LLM: "The caller has a different request that is not about this booking."           | prompt intent         |
+| prompt booking_paused | expression: `telnyx_conversation_duration_secs >= 300`                              | speak wrap_up         |
+| prompt booking_paused | LLM: "The caller wants to check an existing booking."                               | prompt lookup         |
+| speak wrap_up         | `default`                                                                           | tool hangup           |
 
-Conditioned edges are checked in array order (docs/platform-shapes.md), so on prompt intent the duration cap outranks the LLM edges and `booking_enabled == "false"` outranks booking.
+Conditioned edges are checked in array order (docs/platform-shapes.md), so on the greeting the `in_house` and `booked` edges outrank the default, and on prompt intent the duration cap outranks the LLM edges while the LLM lookup edge outranks `booking_enabled == "false"` and booking; on prompt returning the duration cap outranks the lookup and intent edges.
