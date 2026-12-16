@@ -45,7 +45,7 @@ describe("loadAssistantConfig", () => {
     expect(config.voice_settings?.voice).toBe(
       "Telnyx.Ultra.f786b574-daa5-4673-aa0c-cbe3e8534c02",
     );
-    expect(config.voice_settings?.voice_speed).toBe(0.9);
+    expect(config.voice_settings?.voice_speed).toBe(0.85);
     expect(config.voice_settings?.tool_call_audio).toEqual({
       type: "predefined_media",
       value: "typing",
@@ -56,6 +56,8 @@ describe("loadAssistantConfig", () => {
     });
     expect(config.transcription?.model).toBe("deepgram/flux");
     expect(config.transcription?.language).toBe("en");
+    expect(config.transcription?.settings?.eot_threshold).toBe(0.9);
+    expect(config.transcription?.settings?.eager_eot_threshold).toBe(0.8);
     expect(config.transcription?.settings?.keyterm).toBe(
       "Telnyxview,Sydney,harbour,suite,check-in,check-out,booking",
     );
