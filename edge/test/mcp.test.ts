@@ -319,6 +319,7 @@ describe("handleMcp", () => {
     expect(Object.keys(byName.get("get_booking")?.properties ?? {})).toEqual([
       "booking_ref",
       "guest_last_name",
+      "spelled_last_name",
     ]);
     expect(byName.get("get_booking")?.required).toEqual([
       "booking_ref",
@@ -1263,6 +1264,137 @@ describe("handleMcp", () => {
         conversation_id: CONVERSATION_ID,
       });
       expect(textBlocks(result)[0]?.text).toBe(expectedText);
+    }
+  });
+
+  it("re-prefixes a misheard TV and a bare four-character suffix before the actor call (I-19)", async () => {
+    const getBooking = vi.fn(async (_input: unknown): Promise<GetBooking> => ({
+      status: "found",
+      booking: {
+        booking_ref: "TV-OBXJ",
+        room_type: "HARBOUR_SUITE",
+        check_in: "2026-12-25",
+        check_out: "2026-12-27",
+      },
+    }));
+    const deps = depsWith(fakeHotel({ getBooking }), TOKEN);
+    for (const spoken of ["TB-OBXJ", "O B X J"]) {
+      const response = await handleMcp(
+        callToolRequest("get_booking", {
+          booking_ref: spoken,
+          guest_last_name: SURNAME,
+        }),
+        deps,
+      );
+      const result = await jsonRpcResult(response);
+      expect(getBooking).toHaveBeenLastCalledWith({
+        booking_ref: "TV-OBXJ",
+        guest_last_name: SURNAME,
+        conversation_id: CONVERSATION_ID,
+      });
+      expect(textBlocks(result)[0]?.text).toBe(
+        "Your booking TV-OBXJ is a Harbour Suite, checking in 2026-12-25 and checking out 2026-12-27.",
+      );
+    }
+  });
+
+  it("finds a Taylor booking from T-A-Y-L-O-R when the spoken name was misheard as Tyler (I-19)", async () => {
+    const getBooking = vi.fn(async (input: unknown): Promise<GetBooking> => {
+      // The actor side of the story: sameName compares normalised letters,
+      // so only the spelled form matches a booking made as "Taylor".
+      const { guest_last_name } = input as { guest_last_name: string };
+      return guest_last_name === "TAYLOR"
+        ? {
+            status: "found",
+            booking: {
+              booking_ref: "TV-OBXJ",
+              room_type: "HARBOUR_SUITE",
+              check_in: "2026-12-25",
+              check_out: "2026-12-27",
+            },
+          }
+        : { status: "not_found" };
+    });
+    const response = await handleMcp(
+      callToolRequest("get_booking", {
+        booking_ref: "TV-OBXJ",
+        guest_last_name: "Tyler",
+        spelled_last_name: "T-A-Y-L-O-R",
+      }),
+      depsWith(fakeHotel({ getBooking }), TOKEN),
+    );
+    const result = await jsonRpcResult(response);
+    expect(result.isError).toBeUndefined();
+    expect(getBooking).toHaveBeenCalledWith({
+      booking_ref: "TV-OBXJ",
+      guest_last_name: "TAYLOR",
+      conversation_id: CONVERSATION_ID,
+    });
+    expect(textBlocks(result)[0]?.text).toBe(
+      "Your booking TV-OBXJ is a Harbour Suite, checking in 2026-12-25 and checking out 2026-12-27.",
+    );
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")[0]).toMatchObject({
+      node: "get_booking",
+      outcome: "found",
+      conversation_id: CONVERSATION_ID,
+    });
+  });
+
+  it("falls back to the spoken surname when spelled_last_name is missing, null or invalid (I-19)", async () => {
+    const getBooking = vi.fn(async (_input: unknown): Promise<GetBooking> => ({
+      status: "not_found",
+    }));
+    for (const spelled of [undefined, null, "Tyler", "T-A-Y-L-4-R", "T"]) {
+      const response = await handleMcp(
+        callToolRequest("get_booking", {
+          booking_ref: "TV-AB2C",
+          guest_last_name: "Taylor",
+          ...(spelled === undefined ? {} : { spelled_last_name: spelled }),
+        }),
+        depsWith(fakeHotel({ getBooking }), TOKEN),
+      );
+      const result = await jsonRpcResult(response);
+      expect(result.isError).toBeUndefined();
+      expect(getBooking).toHaveBeenLastCalledWith(
+        expect.objectContaining({ guest_last_name: "Taylor" }),
+      );
+    }
+  });
+
+  it("answers wrong spelled letters with the same not_found text as a wrong surname (I-19)", async () => {
+    const getBooking = vi.fn(async (_input: unknown): Promise<GetBooking> => ({
+      status: "not_found",
+    }));
+    const deps = depsWith(fakeHotel({ getBooking }), TOKEN);
+    const answerTexts: string[] = [];
+    for (const args of [
+      { booking_ref: "TV-QQQQ", guest_last_name: "Tyler" },
+      {
+        booking_ref: "TV-OBXJ",
+        guest_last_name: "Taylor",
+        spelled_last_name: "T-Y-L-E-R",
+      },
+    ]) {
+      const response = await handleMcp(
+        callToolRequest("get_booking", args),
+        deps,
+      );
+      const result = await jsonRpcResult(response);
+      expect(result.isError).toBeUndefined();
+      answerTexts.push(textBlocks(result)[0]?.text ?? "");
+    }
+    expect(new Set(answerTexts).size).toBe(1);
+    expect(answerTexts[0]).toBe(
+      "I couldn't find a booking with that reference and surname.",
+    );
+    // The repair only fixes a misheard TV prefix, never a wrong surname:
+    // the wrong letters reached the actor in place of the spoken name.
+    expect(getBooking).toHaveBeenLastCalledWith(
+      expect.objectContaining({ guest_last_name: "TYLER" }),
+    );
+    expect(logLinesFor(stdoutLines, stderrLines, "mcp.tool")).toHaveLength(2);
+    for (const line of logLinesFor(stdoutLines, stderrLines, "mcp.tool")) {
+      expect(line).toMatchObject({ node: "get_booking", outcome: "not_found" });
     }
   });
 

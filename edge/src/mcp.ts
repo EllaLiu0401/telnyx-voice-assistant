@@ -6,7 +6,7 @@ import type { BookingFlag } from "./flag";
 import { ALL_ROOM_TYPES, type HotelInventory } from "./hotel";
 import type { GuestRecord } from "./guest";
 import { log, maskPhone, type Outcome } from "./log";
-import { normalizeSurname } from "./surname";
+import { looksLikeSpelling, normalizeSurname, spelledLetters } from "./surname";
 import { TimeoutError } from "./timeout";
 
 /** Server identity the initialize response announces (Implementation). */
@@ -157,61 +157,21 @@ function callerFrom(extra: { _meta?: Record<string, unknown> }): string | null {
 
 /**
  * Bring a spoken booking ref to its canonical form: uppercase, drop spaces,
- * dots and dashes, and reinsert the single dash when TV plus the four base32
- * characters survive (docs/contracts.md, Booking reference). Everything else
- * reaches the actor unchanged and answers not_found like any unknown ref.
+ * dots and dashes, then repair a misheard prefix (I-19) — the hotel only
+ * ever issues TV-, so a compact of six base32 characters behind any
+ * two-letter prefix (STT heard "TB" for "TV") or of exactly the four base32
+ * characters (the prefix dropped entirely) is re-prefixed to TV- plus the
+ * last four (docs/contracts.md, Booking reference). Everything else reaches
+ * the actor unchanged and answers not_found like any unknown ref.
  */
+const MISHEARD_TV_REF = /^(?:[A-Z]{2})?[A-Z2-7]{4}$/;
+
 function normalizeBookingRef(raw: string): string {
   const compact = raw.toUpperCase().replace(/[ .-]/g, "");
-  if (compact.length === 6 && compact.startsWith("TV")) {
-    return `TV-${compact.slice(2)}`;
+  if (MISHEARD_TV_REF.test(compact)) {
+    return `TV-${compact.slice(-4)}`;
   }
   return compact;
-}
-
-/** Fewest letters a spelled surname must carry to count as a spelling (I-16). */
-const MIN_SPELLING_LETTERS = 2;
-
-/** Tokens a spelled form splits into: on hyphens and spaces, empty ones dropped. */
-function spellingTokens(raw: string): string[] {
-  return raw
-    .trim()
-    .split(/[-\s]+/)
-    .filter((token) => token.length > 0);
-}
-
-/**
- * Letters the caller spelled, uppercased, or null when the input is not one
- * letter per token (I-16): every token must be a single letter A-Z,
- * case-insensitive, with apostrophe tokens skipped (O'Brien); a standalone
- * hyphen drops out as a separator, so Smith-Jones spells without its own
- * hyphen.
- */
-function spelledLetters(spelled: string): string | null {
-  let letters = "";
-  for (const token of spellingTokens(spelled)) {
-    if (token === "'") {
-      continue;
-    }
-    if (!/^[A-Za-z]$/.test(token)) {
-      return null;
-    }
-    letters += token.toUpperCase();
-  }
-  return letters.length >= MIN_SPELLING_LETTERS ? letters : null;
-}
-
-/**
- * True when the value is itself a spelled form (I-16): two or more tokens,
- * every token one letter, e.g. "T-A-Y-L-O-R" or "t a y l o r". The model
- * put the spelling into guest_last_name, so it never reaches the Actor.
- */
-function looksLikeSpelling(raw: string): boolean {
-  const tokens = spellingTokens(raw);
-  return (
-    tokens.length >= MIN_SPELLING_LETTERS &&
-    tokens.every((token) => /^[A-Za-z]$/.test(token))
-  );
 }
 
 /** The booking-ref format the hotel issues (docs/contracts.md, Booking reference). */
@@ -362,6 +322,13 @@ const getBookingInput = {
     .string()
     .min(1)
     .describe("The guest's last name matching the booking."),
+  spelled_last_name: z
+    .string()
+    .min(1)
+    .nullish()
+    .describe(
+      "The caller's letter-by-letter spelling of the guest's last name, one letter per token separated by hyphens or spaces, e.g. T-A-Y-L-O-R. Apostrophe and hyphen tokens are allowed and ignored. Used instead of guest_last_name when it is a valid spelling.",
+    ),
 };
 
 /** Dates outside the booking window get the same explanation in both tools. */
@@ -591,9 +558,15 @@ function registerGetBooking(
         "Bookings could not be checked right now. Please try again shortly.",
         async (): Promise<ToolAnswer<LookupLabel>> => {
           const bookingRef = normalizeBookingRef(args.booking_ref);
+          // The letters the caller spelled win over the spoken surname when
+          // the spelling is valid (I-19): the Actor compares through the
+          // shared surname normaliser, so T-A-Y-L-O-R matches a booking made
+          // as "Taylor" even when STT heard "Tyler". A missing or invalid
+          // spelling falls back to the spoken name exactly as before.
+          const letters = spelledLetters(args.spelled_last_name ?? "");
           const result = await deps.hotel.getBooking({
             booking_ref: bookingRef,
-            guest_last_name: args.guest_last_name,
+            guest_last_name: letters ?? args.guest_last_name,
             // Trace-only: the same id the mcp.tool line logs (AGENTS A5).
             conversation_id: conversationId,
           });
