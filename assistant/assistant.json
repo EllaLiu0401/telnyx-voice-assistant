@@ -41,7 +41,7 @@
         "type": "prompt",
         "id": "intent",
         "instructions_mode": "append",
-        "instructions": "Find out what the caller needs (a new booking, an existing booking, or a hotel question) and help briefly. The caller has already been greeted, so do not greet again. If {{guest_status}} is booked, in your first reply after the caller speaks, say once: \"I can also look up your upcoming booking if you'd like.\" Never use a guest name or booking details unless the caller asks and passes the lookup read-back."
+        "instructions": "Find out what the caller needs (a new booking, an existing booking, or a hotel question) and help briefly. The caller has already been greeted, so do not greet again. Never use a guest name or booking details unless the caller asks and passes the lookup read-back."
       },
       {
         "type": "prompt",
@@ -54,6 +54,12 @@
         "id": "in_house",
         "instructions_mode": "append",
         "instructions": "The caller is a guest staying with us; help with short questions. For in-room requests such as towels, repairs or late checkout, ask them to dial 0 for reception from the room phone. If they want a new booking or ask about an existing booking, say you can help with that. Answer short questions using the facts in # Hotel facts."
+      },
+      {
+        "type": "prompt",
+        "id": "returning",
+        "instructions_mode": "append",
+        "instructions": "The caller has an upcoming booking with us. In your first reply after the caller speaks, say once: 'I can also look up your upcoming booking if you'd like.' Then find out what they need. Never use a guest name or booking details unless the caller passes the lookup read-back."
       },
       {
         "type": "prompt",
@@ -98,6 +104,29 @@
             "right": {
               "type": "string_literal",
               "value": "in_house"
+            }
+          }
+        }
+      },
+      {
+        "id": "greeting-to-returning",
+        "start_node_id": "greeting",
+        "target": {
+          "type": "node",
+          "node_id": "returning"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": "==",
+            "left": {
+              "type": "variable",
+              "name": "guest_status"
+            },
+            "right": {
+              "type": "string_literal",
+              "value": "booked"
             }
           }
         }
@@ -228,6 +257,53 @@
         "condition": {
           "type": "llm",
           "prompt": "The caller asks about an existing booking."
+        }
+      },
+      {
+        "id": "returning-to-wrap-up",
+        "start_node_id": "returning",
+        "target": {
+          "type": "node",
+          "node_id": "wrap_up"
+        },
+        "condition": {
+          "type": "expression",
+          "expression": {
+            "type": "comparison",
+            "op": ">=",
+            "left": {
+              "type": "variable",
+              "name": "telnyx_conversation_duration_secs"
+            },
+            "right": {
+              "type": "number_literal",
+              "value": 300
+            }
+          }
+        }
+      },
+      {
+        "id": "returning-to-lookup",
+        "start_node_id": "returning",
+        "target": {
+          "type": "node",
+          "node_id": "lookup"
+        },
+        "condition": {
+          "type": "llm",
+          "prompt": "The caller wants to check an existing booking."
+        }
+      },
+      {
+        "id": "returning-to-intent",
+        "start_node_id": "returning",
+        "target": {
+          "type": "node",
+          "node_id": "intent"
+        },
+        "condition": {
+          "type": "llm",
+          "prompt": "The caller has any other request, such as a new booking or a hotel question."
         }
       },
       {

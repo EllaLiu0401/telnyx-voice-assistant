@@ -36,7 +36,7 @@ describe("loadAssistantConfig", () => {
     expect(config.greeting).toBe("");
     expect(config.instructions.length).toBeGreaterThan(0);
     expect(config.conversation_flow.start_node_id).toBe("greeting");
-    expect(config.conversation_flow.nodes).toHaveLength(8);
+    expect(config.conversation_flow.nodes).toHaveLength(9);
   });
 
   it("keeps voice_settings and transcription from the real assistant config", () => {
@@ -104,7 +104,7 @@ describe("loadAssistantConfig", () => {
 });
 
 describe("conversation_flow structure", () => {
-  it("has greeting edges in the order in_house, then default", () => {
+  it("has greeting edges in the order in_house, returning, then default", () => {
     const config = loadAssistantConfig(assistantJsonPath);
     const edges = (config.conversation_flow.edges ?? []) as Array<
       Record<string, unknown>
@@ -112,7 +112,7 @@ describe("conversation_flow structure", () => {
     const greetingEdges = edges.filter(
       (e) => (e as { start_node_id: string }).start_node_id === "greeting",
     );
-    expect(greetingEdges).toHaveLength(2);
+    expect(greetingEdges).toHaveLength(3);
 
     const firstCondition = (
       greetingEdges[0] as { condition: Record<string, unknown> }
@@ -144,16 +144,43 @@ describe("conversation_flow structure", () => {
     const secondCondition = (
       greetingEdges[1] as { condition: Record<string, unknown> }
     ).condition;
-    expect(secondCondition.type).toBe("default");
+    expect(secondCondition.type).toBe("expression");
+    expect((secondCondition.expression as Record<string, unknown>).op).toBe(
+      "==",
+    );
+    expect(
+      (
+        (secondCondition.expression as Record<string, unknown>).left as Record<
+          string,
+          unknown
+        >
+      ).name,
+    ).toBe("guest_status");
+    expect(
+      (
+        (secondCondition.expression as Record<string, unknown>).right as Record<
+          string,
+          unknown
+        >
+      ).value,
+    ).toBe("booked");
     expect(
       (greetingEdges[1] as { target: Record<string, unknown> }).target.node_id,
+    ).toBe("returning");
+
+    const thirdCondition = (
+      greetingEdges[2] as { condition: Record<string, unknown> }
+    ).condition;
+    expect(thirdCondition.type).toBe("default");
+    expect(
+      (greetingEdges[2] as { target: Record<string, unknown> }).target.node_id,
     ).toBe("intent");
   });
 
-  it("has 16 edges total", () => {
+  it("has 20 edges total", () => {
     const config = loadAssistantConfig(assistantJsonPath);
     const edges = config.conversation_flow.edges ?? [];
-    expect(edges).toHaveLength(16);
+    expect(edges).toHaveLength(20);
   });
 
   it("has exactly one default edge on every speak node with outgoing edges", () => {
@@ -386,6 +413,61 @@ describe("conversation_flow structure", () => {
     expect(houseEdges[2].condition.type).toBe("llm");
     expect(houseEdges[2].condition.prompt).toBe(
       "The caller asks about an existing booking.",
+    );
+  });
+
+  it("has returning as a prompt node", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const nodes = config.conversation_flow.nodes as Array<
+      Record<string, unknown> & { id: string; type: string }
+    >;
+    const returning = nodes.find((n) => n.id === "returning");
+    expect(returning).toBeDefined();
+    expect(returning?.type).toBe("prompt");
+    expect((returning as Record<string, unknown>).instructions_mode).toBe(
+      "append",
+    );
+  });
+
+  it("has greeting-to-returning before greeting-to-intent", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & { id: string; start_node_id: string }
+    >;
+    const returningIndex = edges.findIndex(
+      (e) => e.id === "greeting-to-returning",
+    );
+    const intentIndex = edges.findIndex((e) => e.id === "greeting-to-intent");
+    expect(returningIndex).toBeGreaterThan(-1);
+    expect(intentIndex).toBeGreaterThan(-1);
+    expect(returningIndex).toBeLessThan(intentIndex);
+  });
+
+  it("has returning edges in order: wrap_up, lookup, intent", () => {
+    const config = loadAssistantConfig(assistantJsonPath);
+    const edges = (config.conversation_flow.edges ?? []) as Array<
+      Record<string, unknown> & {
+        start_node_id: string;
+        target: { node_id: string };
+        condition: { type: string; prompt?: string };
+      }
+    >;
+    const returningEdges = edges.filter((e) => e.start_node_id === "returning");
+    expect(returningEdges).toHaveLength(3);
+
+    expect(returningEdges[0].target.node_id).toBe("wrap_up");
+    expect(returningEdges[0].condition.type).toBe("expression");
+
+    expect(returningEdges[1].target.node_id).toBe("lookup");
+    expect(returningEdges[1].condition.type).toBe("llm");
+    expect(returningEdges[1].condition.prompt).toBe(
+      "The caller wants to check an existing booking.",
+    );
+
+    expect(returningEdges[2].target.node_id).toBe("intent");
+    expect(returningEdges[2].condition.type).toBe("llm");
+    expect(returningEdges[2].condition.prompt).toBe(
+      "The caller has any other request, such as a new booking or a hotel question.",
     );
   });
 
