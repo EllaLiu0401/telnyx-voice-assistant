@@ -159,6 +159,10 @@ MCP tools cannot be scoped per workflow node (AGENTS.md D5). Prompt guards that 
 - `book_room` is idempotent per `conversation_id`: the same stay returns the same booking ref; a different stay returns `duplicate`.
 - `get_booking` requires both a booking reference and a guest surname. It takes an optional `spelled_last_name` — used as the surname when valid — and repairs a misheard or dropped TV prefix before the Actor call (see docs/contracts.md). A wrong surname answers `not_found`, identical to an unknown reference.
 
+### Shared surname rules and backward compatibility
+
+All surname rules live in `edge/src/surname.ts` and are shared by `book_room`, `get_booking` and the Actor (commits `860e696`, `381040c`), so the comparison is one normaliser: NFD, marks stripped, A–Z only, uppercase. The Actor stores the surname as given and compares a normalised form, so matching only becomes more lenient — `O'Brien` equals `Obrien` — and existing bookings still match. `get_booking` takes `spelled_last_name` optionally and the TV-prefix repair only widens matching; a wrong ref or surname still answers the identical `not_found` (AGENTS.md A5). Stored data, the `v1/state` key and the Actor API are unchanged, so no migration and no prefix bump (AGENTS.md B4).
+
 ## 7. Dynamic variables
 
 `POST /webhook/dynamic-vars` returns `{"dynamic_variables": {...}}`:
@@ -229,9 +233,33 @@ Over 24 hours on 2026-12-15, the function served 888 requests with 98.1% 2xx —
 
 All test evidence (log captures, metrics, health probe, race test, influence transcripts) is in [docs/evidence/](docs/evidence/README.md), indexed by requirement.
 
-## 10. Hardest bug
+## 10. Hardest bug: getting a webhook variable into the conversation
 
-**I-11 — read-back rules never applied.** We wrote the spell-back, read-back and explicit-yes safeguards inside the `booking` and `lookup` node instructions: "ask the caller to spell their last name... read back room, dates, total... wait for an explicit yes in a separate turn." In every call that day the Portal node label for the booking and lookup turns was `intent`, never `booking` or `lookup`, and `mcp.tool` logs showed `book_room` and `get_booking` being called from those `intent` turns. The LLM edges from `intent` to `booking` and `intent` to `lookup` never fired because the model simply called the tools from `intent` — MCP tools are callable from every prompt node. The fix moved the read-back and explicit-yes rules into the global assistant instructions, where they constrain every turn. Retest evidence: call `11b85ee0` shows Anna reading back the room, dates, total and spelled surname, then waiting for "Yes, that's right" at 15:55:00 before the `book_room` call at 15:55:01; `get_booking` was preceded by a read-back of the reference.
+### What we found (the signal)
+
+The `webhook.dynamic_vars` line computed `guest_status="booked"` correctly, while Anna did not offer the lookup — a returning guest saying "I'm just calling again" was treated as new (PH10 on 2026-12-15; PASS after the fix). The 2026-12-16 calls `4473f42b` and `63b67498` repeat the same signal.
+
+### How we fixed it
+
+Commit `690540e` added a prompt node `returning` reached by an expression edge `guest_status == "booked"`, placed before the default edge from the greeting. Routing, not prompt text, now carries the variable to the model.
+
+### Evidence
+
+Calls `aa8b9321` and `a29156e1` in [docs/evidence/calls-transcripts-2026-12-16.json](docs/evidence/calls-transcripts-2026-12-16.json): the flow went greeting → returning and the first reply offered the lookup. The original signal is the `ac157096` line in [docs/evidence/edge-logs-phone-2026-12-15.json](docs/evidence/edge-logs-phone-2026-12-15.json).
+
+### Why it happened
+
+The correct webhook value ruled out the KV guest index, the HMAC and the webhook itself, and the flow transition showed the routing as configured. That left the prompt layer — `{{guest_status}}` inside prompt-node instructions; most likely cause, not confirmed by docs.
+
+### What we would improve next
+
+Confirm with Telnyx whether prompt-node instructions interpolate `{{variables}}`, and record the answer in docs/platform-shapes.md.
+
+### What it taught us
+
+Computed variables reach the model through deterministic routing (expression edges) or global instructions, not through prompt-node text.
+
+Other findings and how each was traced (I-11 node-scoped rules, I-19/I-20 identifiers over phone audio) are in [docs/debug-log.md](docs/debug-log.md).
 
 ## 11. Built with Telnyx Inference via OpenCode
 
@@ -259,11 +287,15 @@ Deploy:
 - The caller's phone number is not identity — `get_booking` requires both reference and surname.
 - Bookings are deleted 7 days after checkout by a nightly actor alarm (ADR-0008).
 
-## 14. Limits
+## 14. Scope decisions
 
-- Web calls have no caller number; the guest-index write is skipped (outcome `skipped_no_phone`).
-- Inventory covers the next 30 nights only.
-- No human handoff or call transfer.
-- All hotel data is fictional.
-- Spelled letters and references over phone audio are error-prone. The server repairs the TV prefix and trusts spelled surname letters; Anna confirms the four characters with NATO words. No lookup without a reference.
-- **Next step:** lookup by caller number plus spelled surname for returning callers, using the existing HMAC guest index (the record already holds `booking_ref`). Not built because caller ID can be spoofed, so it needs a privacy decision (ADR-0006) and phone-only testing.
+Each item is a finding with its observed fact and the next step.
+
+- **Greeting disclosure** — the greeting is a speak node for verbatim delivery, and `disable_greeting_interruption` applies only to the top-level greeting, so a caller who speaks in the first second can cut part of the disclosure (I-13); since M8 the AI disclosure comes first (web `98d34093`). Next: move the disclosure into the top-level greeting field with `disable_greeting_interruption`, or confirm the behaviour with Telnyx.
+- **Identity for lookups** — a lookup needs the booking reference plus the spelled surname; callers without a reference are told so (web `b044561d`). Next: lookup by caller number plus spelled surname, after a privacy decision (ADR-0006), since caller ID can be spoofed.
+- **Runtime model** — GLM-5.3-Flash follows rules that tie replies to tool results: after `d20af8e`, 5 of 5 chat lookups repeated the tool result; before it, 1 of 4 chat lookups added details the tool did not return. Next: run lookup turns on GLM-5.2, which the Telnyx assistant docs suggest for record lookups.
+- **Web calls** — a web Call Agent caller arrives as a SIP address, so the guest-index write is skipped (`skipped_no_phone`, logged at info). Next: none; the skip is by design and visible in the logs.
+- **Inventory horizon** — bookable nights run from today (Sydney) to a check-out no more than 30 days out, and both tools answer `invalid` outside the window. Next: none; the window is a deliberate policy constant.
+- **No transfer** — callers asking for a person hear that the line cannot transfer calls and are offered bookings, a lookup or hotel questions. Next: none; human handoff is out of scope by design.
+- **Fictional data** — every room, price, booking and transcript is fictional. Next: none; keep it that way for demos.
+- **Bookings voice-only** — `book_room` requires a Telnyx conversation id and answers `no_conversation` without one, so bookings are created only through this assistant's line (observed C6 in docs/test-report.md). Next: none; outside channels are out of scope.
