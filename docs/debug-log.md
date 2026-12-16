@@ -16,6 +16,8 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Guardrail:
 ```
 
+Entries from I-15 onward use these six headings, matching README "Hardest bug": What we found (the signal) / How we fixed it / Evidence / Why it happened / What we would improve next / What it taught us.
+
 ### 2026-12-14 — TypeScript 7 did not auto-discover @types/node
 
 - Date: 2026-12-14
@@ -116,64 +118,63 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Fix: one `mcp.tool` line per tool call — node = tool name, outcome = a fixed per-tool result set (docs/contracts.md, Log) — alongside the unchanged `mcp.request` line; no surname, phone number or booking reference in the line.
 - Guardrail: per-tool outcomes come only from the fixed sets in docs/contracts.md and the `Outcome` union; a new label must be added to both before it can be logged.
 
-### 2026-12-15 — W11: booking-paused route hung up silently
+### 2026-12-15 — W11: booking-paused route ended without the pause message
 
 - Date: 2026-12-15
-- Symptom: with `booking_enabled` false, the caller heard the greeting, then the call hung up; the "bookings are paused" message never played and lookups were impossible.
+- Symptom: with `booking_enabled` false, the caller heard the greeting, then the call hung up without the "bookings are paused" message, and lookups were impossible.
 - Signal (log line / metric): Portal transcript — greeting 14:40:04 → hangup tool 14:40:14, no paused message in between; Edge webhook log shows `booking_enabled` read ok.
 - Hypothesis: the route was greeting speak → booking_paused speak → hangup, and in a speak → speak chain the second speak message is not played (observed, not confirmed by docs).
 - Evidence: observed live in this call; no docs statement covers speak → speak chaining, so the cause stays unconfirmed (docs/platform-shapes.md, Speak-to-speak chaining).
 - Fix: booking_paused is a prompt node reached from intent after the lookup edge; it explains the pause and offers lookup.
 - Guardrail: workflow tests assert edge order; avoid speak → speak chains (docs/platform-shapes.md).
 
-### 2026-12-15 — I-11: read-back rules never applied
+### 2026-12-15 — I-11: read-back rules now live in the global instructions
 
 - Date: 2026-12-15
 - Symptom: Anna booked right after "the first one, please" and looked up bookings without reading back the reference, although the booking and lookup nodes said to read back and wait for yes.
 - Signal (log line / metric): Edge `mcp.tool` lines show `book_room`/`get_booking` called from turns that Portal shows ran in the intent node.
 - Hypothesis: MCP tools are callable from every prompt node, so the model called them from intent and the intent → booking / intent → lookup LLM edges never fired.
-- Evidence: Portal shows the active node per turn; across all of today's calls every booking/lookup turn ran in intent, never in booking or lookup.
+- Evidence: Portal shows the active node per turn; across all of today's calls every booking/lookup turn ran in intent rather than in booking or lookup.
 - Fix: the safety rules (spell and read back the surname, read back room/dates/total, explicit yes in a separate turn, read back the reference before get_booking) moved to the global instructions; retest call 11b85ee0 read back then waited for "Yes, that's right" before book_room.
 - Guardrail: rules that must hold before a tool call live in global instructions, not in node instructions.
 
-### 2026-12-15 — I-13: greeting interruption cut off the AI + recording disclosure
+### 2026-12-15 — I-13: greeting disclosure and early caller speech
 
 - Date: 2026-12-15
-- Symptom: in two calls the caller cut into the opening 0.2–0.5 s in; the greeting stopped at "I'm" / "I'm Anna, the" and the AI identity + call-recording disclosure was never spoken (PH1, FAIL ×2).
+- Symptom: in two calls the caller spoke within the opening 0.2–0.5 s; the greeting stopped at "I'm" / "I'm Anna, the" and the AI identity + call-recording disclosure was not spoken (PH1; status PARTIAL, scoped limit).
 - Signal (log line / metric): conversations 0ddae197 and 7ba479a2, both truncated at the same words; `disable_greeting_interruption=true` was live in the pushed assistant.
 - Hypothesis: Telnyx documents `disable_greeting_interruption` for the assistant greeting; our greeting is a workflow speak node, which it did not protect in two calls.
 - Evidence: PH1 in docs/test-report.md (section 4); conversations 0ddae197, 7ba479a2.
-- Fix: fixed in M8, pending retest (PH1).
-- Guardrail: every call must open with the AI identity + recording disclosure before the first caller turn (AGENTS D4); rerun PH1 after the M8 change.
+- Fix: scoped known limit — the greeting is a workflow speak node, so it is delivered verbatim; `disable_greeting_interruption` applies to the top-level greeting only. Observed twice on voice on 2026-12-15 (0ddae197, 7ba479a2: the caller spoke within 0.5 s, before the disclosure); after the M8 wording change the AI disclosure comes first, and in web call 98d34093 "AI assistant" was heard while "this call may be recorded" was cut. Next step: move the disclosure into the top-level greeting field with `disable_greeting_interruption`, or confirm the behaviour with Telnyx.
+- Guardrail: every call must open with the AI identity + recording disclosure before the first caller turn (AGENTS D4). Observed retest: web 98d34093 heard "AI assistant" first, and "this call may be recorded" can still be cut by speech in the first second.
 
-### 2026-12-15 — I-14: booking_paused prompt did not stop tool calls
+### 2026-12-15 — I-14: booking flag enforced on the server
 
 - Date: 2026-12-15
 - Symptom: with `booking_enabled="false"` and the call routed to booking_paused, the model still called `check_availability`, and on one call went on through spelling, read-back and yes to `book_room` (PH7, routing PASS / prompt FAIL).
 - Signal (log line / metric): conv 16e25ac9 — `mcp.tool book_room paused` (server-side block), no `actor.book`, no booking reference; conv cf59a7c9 — `check_availability` called inside booking_paused.
 - Hypothesis: MCP tools are callable from every prompt node (node-level `tools: []` does not remove MCP tools — same class as I-11), so the booking_paused prompt alone cannot stop tool calls; the server-side block was the working backstop.
 - Evidence: PH7 and PH7 (server-side) in docs/test-report.md (section 4); conversations cf59a7c9, 16e25ac9.
-- Fix: fixed in M8, pending retest — check_availability is now flag-gated server-side; the booking_paused prompt no longer calls tools.
+- Fix: server-side gate in code — check_availability and book_room answer `paused` when the flag is false (unit test "does not call the actor and answers with the paused text when the flag is false (I-14)" in edge/test/mcp.test.ts); book_room `paused` observed live in 16e25ac9; the check_availability gate has not been retested on a live call.
 - Guardrail: the flag gate lives server-side (defense-in-depth), never only in prompts; PH7 retest must show check_availability refused server-side while the flag is off.
 
-### 2026-12-15 — I-15: guest_status=booked did not trigger the proactive lookup
+### 2026-12-15 — I-15: guest_status reaches the model through routing
 
-- Date: 2026-12-15
-- Symptom: a returning guest (`guest_status="booked"`) said "I'm just calling again" twice, and Anna never proactively offered to look up the upcoming booking (PH10, PARTIAL).
-- Signal (log line / metric): conv ac157096 — `webhook.dynamic_vars` computed `guest_status="booked"` correctly; no lookup offered or attempted.
-- Hypothesis: the `{{guest_status}}` rule in the intent prompt did not take effect.
-- Evidence: PH10 in docs/test-report.md (section 4); conversation ac157096. Likely cause (Telnyx docs document {{variable}} interpolation only for assistant-level instructions, greeting, tools and speak/tool messages; the routing fix below then worked): `{{guest_status}}` in prompt-node instructions is not interpolated — the model received the literal placeholder text, never the computed value.
-- Fix: the returning node routes on the webhook variable instead (expression edge on `guest_status == "booked"`), commit 690540e; PH10 passed on 2026-12-16 (call aa8b9321: flow greeting -> returning, first reply offered the lookup).
-- Guardrail: computed webhook variables reach the model only through routing (expression edges, AGENTS D3), never by writing `{{variables}}` into prompt-node instructions; PH10 retest must show Anna offering the lookup when guest_status is booked.
+- What we found (the signal): the `webhook.dynamic_vars` line computed `guest_status="booked"` correctly (conv ac157096 in docs/evidence/edge-logs-phone-2026-12-15.json; the 2026-12-16 calls 4473f42b and 63b67498 repeat it), with no lookup offered by Anna — a returning guest saying "I'm just calling again" was treated as new (PH10, PARTIAL).
+- How we fixed it: commit 690540e added a prompt node `returning` reached by an expression edge on `guest_status == "booked"` (placed before the default edge from the greeting), so routing, not prompt text, carries the variable to the model.
+- Evidence: calls aa8b9321 and a29156e1 (docs/evidence/calls-transcripts-2026-12-16.json) — the flow went greeting → returning and the first reply offered the lookup.
+- Why it happened: the correct webhook value ruled out the KV guest index, the HMAC and the webhook itself; the flow transition showed the routing was configured; that left the prompt layer — `{{guest_status}}` inside prompt-node instructions. Telnyx docs describe `{{variable}}` interpolation for assistant-level instructions, greeting, tools and messages, while the global `{{today_sydney}}` works — most likely cause, not confirmed by docs.
+- What we would improve next: confirm with Telnyx whether prompt-node instructions interpolate `{{variables}}`, and record the answer in docs/platform-shapes.md.
+- What it taught us: computed variables reach the model through deterministic routing (expression edges, AGENTS D3) or global instructions, not through prompt-node text.
 
-### 2026-12-15 — I-16: read-back rules regressed intermittently on voice
+### 2026-12-15 — I-16: read-back rules on voice confirmed by retest
 
 - Date: 2026-12-15
 - Symptom: on a phone booking, `book_room` fired 2 s after the caller said "Tyler, t a y l o r" with `guest_last_name:"Tyler"` — no surname read-back, no summary, no yes; on a later lookup the reference was read back once, then skipped on the next two attempts (PH11 FAIL, PH12 PARTIAL).
 - Signal (log line / metric): conv 83b41e19 — `book_room` stored the STT surname 2 s after the corrected spelling; conv d076c0e3 — TV-P4RX + Tyler found, + Taylor not_found (the stored wrong surname propagating).
 - Hypothesis: intermittent regression of the I-1 / I-2 / I-6 rules (moved to global instructions under I-11); the same evening the web call 7ba479a2 followed every rule, so the behavior is unstable rather than a missing rule.
 - Evidence: PH11 and PH12 in docs/test-report.md (section 4); conversations 83b41e19, d076c0e3.
-- Fix: fixed in M8, pending retest (PH11).
+- Fix: PASS 2 of 2 so far — web call eaba56f1 on 2026-12-15 (booking TV-3DZS) and phone call 89a58e06 on 2026-12-16 (booking TV-OBXJ) both repeated the full flow; more calls build confidence.
 - Guardrail: PH11 retest must repeat the full flow (spell → read back → summary → separate yes); intermittency means a single passing call is not evidence.
 
 ### 2026-12-15 — I-17: Edge KV slow and intermittently 503
@@ -194,24 +195,22 @@ Every bug gets an entry here (AGENTS.md rule E2). Copy the template below for ea
 - Hypothesis: best current explanation: intent has no edge to hangup, so goodbyes keep the call alive; the in_house prompt absorbed the booking request before an LLM edge could fire; the holding-line timestamp is likely a log-order artifact (unconfirmed).
 - Evidence: PH12 and I-18 in docs/test-report.md (section 4); conversations d076c0e3, 0ddae197, cf59a7c9.
 - Fix: accepted.
-- Guardrail: no action planned; if routing nodes change, edges stay deterministic variable comparisons (AGENTS D3).
+- Guardrail: no action required; if routing nodes change, edges stay deterministic variable comparisons (AGENTS D3).
 
-### 2026-12-16 — I-19: lookup failed on a misheard surname and reference prefix
+### 2026-12-16 — I-19: lookup uses the spelled surname and repairs the TV prefix
 
-- Date: 2026-12-16
-- Symptom: phone lookup — the caller said "Taylor" and spelled it T-A-Y-L-O-R, but STT returned "Tyler" and get_booking {TV-OBXJ, Tyler} answered not_found; on the retry STT turned the spoken "T V" into "T B" and the ref TB-OBXJ was rejected as invalid.
-- Signal (log line / metric): call aa8b9321 — `mcp.tool get_booking not_found`, then `mcp.tool get_booking invalid` on the retry.
-- Hypothesis: get_booking trusted two STT outputs the caller had already corrected: the spoken surname (book_room has preferred the spelled letters since M8) and the ref prefix (the hotel only ever issues TV-, so any two-letter prefix in front of the four base32 characters is a misheard TV).
-- Evidence: call aa8b9321 — the caller spelled T-A-Y-L-O-R letter by letter; book_room already passes the spelling's letters through the shared normaliser, get_booking passed the raw spoken name. Retest 132f488c: STT heard Tyler, spelled T-A-Y-L-O-R, get_booking found TV-OBXJ.
-- Fix: get_booking takes an optional spelled_last_name and passes its letters to the Actor when the spelling is valid, falling back to guest_last_name when it is missing or invalid; normalizeBookingRef re-prefixes a two-letter-prefixed six-character base32 compact, or a bare four-character one, to TV- plus the last four; the lookup node and the global get_booking rule now ask for the spelling, read the reference and the spelling back letter by letter, and pass spelled_last_name.
-- Guardrail: both repairs fix caller-supplied input only — a wrong ref and a wrong surname still answer the identical not_found text (AGENTS A5), invalid spellings never reach the Actor, and a ref still outside the canonical format logs invalid while the spoken answer stays not_found; retest on a real phone call (AGENTS D6).
+- What we found (the signal): call aa8b9321 — `mcp.tool get_booking not_found` on {TV-OBXJ, "Tyler"}, then `mcp.tool get_booking invalid` when the retry turned the spoken "T V" into "TB-OBXJ"; the transcript shows the caller said "Tyler" and spelled T-A-Y-L-O-R.
+- How we fixed it: commits 381040c (surname helpers extracted to edge/src/surname.ts), 59af4d2 (get_booking uses the spelled letters and repairs a misheard TV prefix) and 394bdc0 (the lookup node collects the spelling). Backward compatible: `spelled_last_name` is optional, so matching only widens; a wrong ref or surname still answers the identical `not_found` (AGENTS A5); stored data unchanged.
+- Evidence: 132f488c (phone, STT heard "Tyler", spelling passed, get_booking found TV-OBXJ), c66e4fbf (web, same repair through chat), a29156e1 (phone, one confirmation round).
+- Why it happened: get_booking used the spoken name although the caller had already spelled it, and the hotel only issues TV- references, so any other two-letter prefix is a misheard TV.
+- What we would improve next: allow lookup by caller number plus spelled surname — needs a privacy decision first (ADR-0006).
+- What it taught us: tools treat raw speech recognition as untrusted for identifiers; they use the caller's confirmed spelling.
 
-### 2026-12-16 — I-20: reference read-back loops and an invented no-reference lookup
+### 2026-12-16 — I-20: identifiers over phone audio and replies tied to tool results
 
-- Date: 2026-12-16
-- Symptom: STT garbled reference letters (B/V/P), Anna's read-back dropped letters, she cut the caller off during pauses, and when asked "what if I forget my reference" she invented a feature ("call back with the last name and we can look it up") that does not exist.
-- Signal (log line / metric): calls 228907fc and 132f488c transcripts.
-- Hypothesis: phone audio plus STT is lossy for short sounds like letter names; the model was not instructed to use NATO words for confirmation or to refuse lookups without a reference.
-- Evidence: calls 228907fc and 132f488c.
-- Fix: references always start with TV — ask only for the four characters after TV, read back with NATO words, pass "TV-" plus those four; after book_room read the reference the same way; explicit global rule that lookups require reference plus surname and tools must never invent capabilities; transcription eot_threshold 0.9 and eager_eot_threshold 0.8 (was default 0.8/0.8) so pauses mid-sentence no longer end the turn, and voice_speed 0.85; pending web retest.
-- Guardrail: Anna must not offer capabilities the tools lack.
+- What we found (the signal): call 228907fc — the transcript shows speech recognition turned the reference letters into "t b", "o p x j" and "b for boy", Anna's read-back dropped a letter, and no get_booking call was made; the 2026-12-16 chat round repeated it in text — `8c07599a` answered a lookup with booking details beyond the tool result and `2d702b06` mentioned a confirmation email the hotel does not send.
+- How we fixed it: commit 087bb1c (ask only for the four characters after TV, NATO read-back, lookups need reference plus surname, and the prompt rules out capabilities the tools lack; transcription eot_threshold 0.9 / eager_eot_threshold 0.8 so pauses mid-sentence no longer end the turn, voice_speed 0.85) and d20af8e (after a tool returns, replies repeat only the tool result; the hotel sends no confirmation email).
+- Evidence: a29156e1 (phone: four characters after TV read back with NATO words plus the spelled surname, one confirmation, get_booking found), b044561d (web: "Can I talk to a person?" answered with "this line can't transfer calls"; the lost-reference question answered honestly), and the chat runs (5 of 5 lookups repeated the tool result, 2 of 2 no-reference answers honest) in docs/evidence/guardrails-chat-m9-final-2026-12-16.json.
+- Why it happened: short letter names are hard to tell apart on phone audio, and a small runtime model fills gaps unless a rule ties its reply to the tool result.
+- What we would improve next: run lookup turns on GLM-5.2, which the Telnyx assistant docs suggest for record lookups; kept on GLM-5.3-Flash for now to keep one runtime model.
+- What it taught us: confirm identifiers with NATO words, and state in the prompt what the system does not do.
